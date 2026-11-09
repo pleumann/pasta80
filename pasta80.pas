@@ -432,20 +432,6 @@ begin
 end;
 {$endif}
 
-function IsRetinaDisplay: Boolean;
-{$ifdef darwin}
-var
-  S: String;
-begin
-  RunCommand('/bin/sh', ['-c', 'system_profiler SPDisplaysDataType | grep -E ''Retina|UHD|4K'''], S);
-  IsRetinaDisplay := Length(TrimStr(S)) <> 0;
-end;
-{$else}
-begin
-  IsRetinaDisplay := False;
-end;
-{$endif}
-
 (**
  * Returns the compiler's home directory (where it is installed).
  *)
@@ -9033,10 +9019,7 @@ begin
 
         if Log <> '' then Args := Args + '=''' + Log + '''';
 
-        if IsRetinaDisplay then
-          Args := Args + ' -w4'
-        else
-          Args := Args + ' -w2';
+        Args := Args + ' -w2';
 
         if Debug then Args := Args + ' -brk';
 
