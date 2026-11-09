@@ -1154,7 +1154,19 @@ type
                   scFileType, scAliasType, scVar, scLabel, scProc, scFunc,
                   scScope);
 
-  // Flags: Forward, External, Register, Magic, Reference, Writable, Relative, Sizable, Addressable
+  (**
+   * Boolean properties of a symbol. Not all of them apply to all kinds of
+   * symbols.
+   *)
+  TSymbolFlag = (sfMagic,               // Magics are built into the compiler
+                 sfReference,           // Symbol is a reference (var param)
+                 sfRegister,            // Register calling convention
+                 sfForward,             // Forward-declared procedure/function
+                 sfExternal,            // External, to be resolved by assembler
+                 sfAlive,               // Needed, according to dependency analysis
+                 sfBanked);             // Procedure/function lives in an overlay
+
+  TSymbolFlags = set of TSymbolFlag;
 
   (**
    * Some forward-defined pointer types needed for our symbol table.
@@ -1184,16 +1196,10 @@ type
     IndexType: PSymbol;                 // Index type of arrays
     Low, High: Integer;                 // Values of a range or an array index
     Prev, Next: PSymbol;                // Previous and next in linked list
-    IsMagic: Boolean;                   // Magics are built into the compiler
-    IsRef: Boolean;                     // Symbol is a reference (var param)
-    IsStdCall: Boolean;                 // Procedure/function calling convention
-    IsForward: Boolean;                 // Forward-declared procedure/function
-    IsExternal: Boolean;                // External, to be resolved by assembler
+    Flags: TSymbolFlags;                // Boolean properties, see above
     SavedParams: PSymbol;               // Original parameters, forward-case only
-    IsAlive: Boolean;
     DependsOn: PDependency;             // Procedures/functions this one calls
     CalledInBlock: Integer;             // Last global block calling this one
-    Banked: Boolean;
     BankNo: Byte;
   end;
 
@@ -1352,14 +1358,14 @@ begin
 
     if ((Kind = scProc) or (Kind = scFunc)) then with SymbolTable^ do
     begin
-      if IsForward then
+      if sfForward in Flags then
         Error('Unresolved forward declaration "' + SymbolTable^.Name + '"');
 
       (* Nameless entries are the placeholders left behind when the body of a
          forward declaration is parsed. They share the tag of the real one. *)
-      if SmartLink and (Level = 0) and not IsExternal and not IsMagic and (Name <> '') then
+      if SmartLink and (Level = 0) and (Flags * [sfExternal, sfMagic] = []) and (Name <> '') then
       begin
-        if IsAlive then
+        if sfAlive in Flags then
         begin
           Emit('__USE' + Tag, 'equ 1', '');
         end
@@ -1390,11 +1396,11 @@ begin
   begin
     //WriteLn('*** ', Name);
 
-    if IsAlive then Exit;
+    if sfAlive in Flags then Exit;
 
     //WriteLn(Name, ' is alive');
 
-    IsAlive := True;
+    Include(Flags, sfAlive);
 
     Dep := DependsOn;
     while Dep <> nil do
@@ -1527,7 +1533,7 @@ begin
     if Sym2^.Kind = scVar then
     begin
       Sym^.ArgTypes[I-1] := Sym2^.DataType;
-      Sym^.ArgIsRef[I-1] := Sym2^.IsRef;
+      Sym^.ArgIsRef[I-1] := sfReference in Sym2^.Flags;
       I := I - 1;
     end;
     Sym2 := Sym2^.Prev;
@@ -1579,7 +1585,7 @@ begin
   end
   else
   begin
-    if Sym^.IsRef then
+    if sfReference in Sym^.Flags then
       Size := 2                            // A var parameter requires two bytes
     else if IsParam and (DataType^.Kind = scStringType) then
       Size := 256                          // __loadstr always reserves 256 bytes
@@ -1635,7 +1641,7 @@ var
   Sym: PSymbol;
 begin
   Sym := CreateSymbol(Kind, Name);
-  Sym^.IsMagic := True;
+  Include(Sym^.Flags, sfMagic);
   RegisterMagic := Sym;
 end;
 
@@ -1723,11 +1729,11 @@ begin
 
   MemArray := CreateSymbol(scVar, 'Mem');
   MemArray^.DataType := dtByte;
-  MemArray^.IsMagic := True;
+  Include(MemArray^.Flags, sfMagic);
 
   PortArray := CreateSymbol(scVar, 'Port');
   PortArray^.DataType := dtByte;
-  PortArray^.IsMagic := True;
+  Include(PortArray^.Flags, sfMagic);
 
   AssertProc := RegisterMagic(scProc, 'Assert');
   DebugProc := RegisterMagic(scProc, 'Debug');
@@ -3120,10 +3126,10 @@ var
   I, J, K: Integer;
 begin
   with Sym^ do
-    if SmartLink and (Level = 0) and not IsExternal and not IsMagic then
+    if SmartLink and (Level = 0) and (Flags * [sfExternal, sfMagic] = []) then
       AddDependency(CurrentBlock, Sym);
 
-  if not Sym^.IsStdCall then
+  if sfRegister in Sym^.Flags then
   begin
     (* This is a bit broken. Checks should probably be done when parsing the
        signatures. Also, what happens if we don't have enough (or the right)
@@ -3141,7 +3147,7 @@ begin
     end;
   end;
 
-  if (Sym^.Level = 0) and Sym^.Banked and not (Banked and (CurrentBank = Sym^.BankNo)) then
+  if (Sym^.Level = 0) and (sfBanked in Sym^.Flags) and not (Banked and (CurrentBank = Sym^.BankNo)) then
   begin
     //WriteLn('Emitting call to ', Sym^.Name, ' in bank ', Sym^.BankNo);
     EmitI('ld a,' + IntToStr(Sym^.BankNo));
@@ -3151,7 +3157,7 @@ begin
   else
     EmitI('call ' + Sym^.Tag);
 
-  if not Sym^.IsStdCall then
+  if sfRegister in Sym^.Flags then
   begin
     if Sym^.Kind = scFunc then
     begin
@@ -3657,7 +3663,7 @@ begin
       Emit('', 'push hl', '');
     end;
 
-    if IsRef then
+    if sfReference in Flags then
     begin
       // TODO: Make this a macro to ease optimization?
       Emit('', 'pop hl', '');
@@ -6133,7 +6139,7 @@ begin
     if (Sym^.Kind = scVar) and (Sym^.Tag = 'RESULT') then
       Sym := Sym^.Prev^.Prev;
 
-    if (Sym^.Kind = scVar) and (Sym^.IsMagic) then
+    if (Sym^.Kind = scVar) and (sfMagic in Sym^.Flags) then
     begin
       NextToken;
       T := ParseBuiltInVarRead(Sym);
@@ -6167,14 +6173,14 @@ begin
       end;
       NextToken;
     end
-    else if (Sym^.Kind = scFunc) and (Sym^.IsMagic) then
+    else if (Sym^.Kind = scFunc) and (sfMagic in Sym^.Flags) then
     begin
       T := ParseBuiltInFunction(Sym);
     end
     else if Sym^.Kind = scFunc then
     begin
       T := Sym^.DataType; (* Type = Type(func) *)
-      if Sym^.IsStdCall then
+      if not (sfRegister in Sym^.Flags) then
       begin
         (* For string return types, __loadstr/string ops expect 256 bytes on the
            stack (same convention as for string value parameters).  Reserve the
@@ -6507,7 +6513,7 @@ begin
     FieldRef^.DataType := Field^.DataType;
     FieldRef^.Value := Address;
     FieldRef^.Value2 := Field^.Value;
-    FieldRef^.IsRef := True;
+    Include(FieldRef^.Flags, sfReference);
     FieldRef^.Level := Level;
     // WriteLn('Create ' , Field^.Name, ' at level ', Level, 'in ', Sym^.Name, ' address ', Address, ' Offset ', Field^.Value);
     Field := Field^.Prev;
@@ -6796,7 +6802,7 @@ begin
   begin
     Sym := LookupGlobalOrFail(Scanner.StrValue);
 
-    if (Sym^.Kind = scProc) and (Sym^.IsMagic) then
+    if (Sym^.Kind = scProc) and (sfMagic in Sym^.Flags) then
     begin
       ParseBuiltInProcedure(Sym, BreakTarget, ContTarget);
     end
@@ -6809,7 +6815,7 @@ begin
 
       EmitCall(Sym);
     end
-    else if (Sym^.Kind = scFunc) and (Sym^.IsMagic) then
+    else if (Sym^.Kind = scFunc) and (sfMagic in Sym^.Flags) then
     begin
       T := ParseBuiltInFunction(Sym);
       if T = dtReal then EmitI('popfp')
@@ -6819,7 +6825,7 @@ begin
     else if Sym^.Kind = scFunc then
     begin
       T := Sym^.DataType;
-      if Sym^.IsStdCall then
+      if not (sfRegister in Sym^.Flags) then
       begin
         if T^.Kind = scStringType then EmitSpace(256)
         else if T^.Value = 1 then EmitLiteral(0)
@@ -6828,7 +6834,7 @@ begin
       NextToken;
       ParseArguments(Sym);
       EmitCall(Sym);
-      if Sym^.IsStdCall then
+      if not (sfRegister in Sym^.Flags) then
       begin
         if T^.Kind = scStringType then EmitClear(256)
         else if T^.Value = 1 then EmitClear(2)
@@ -6840,7 +6846,7 @@ begin
         else EmitI('pop hl');
       end;
     end
-    else if (Sym^.Kind = scVar) and (Sym^.IsMagic) then
+    else if (Sym^.Kind = scVar) and (sfMagic in Sym^.Flags) then
     begin
       NextToken;
       ParseBuiltInVarWrite(Sym);
@@ -7844,11 +7850,11 @@ var
 begin
   Old := SymbolTable;
   ParseVar;
-  SymbolTable^.IsRef := IsRef;
+  if IsRef then Include(SymbolTable^.Flags, sfReference);
   while Scanner.Token = toComma do
   begin
     NextToken; ParseVar;
-    SymbolTable^.IsRef := IsRef;
+    if IsRef then Include(SymbolTable^.Flags, sfReference);
   end;
 
   if not IsRef or (Scanner.Token = toColon) then
@@ -7911,7 +7917,7 @@ begin
   NextToken; Expect(toIdent);
 
   FwdSym := Lookup(Scanner.StrValue, SymbolTable, CurrentScope);
-  if (FwdSym <> nil) and (FwdSym^.IsForward) then
+  if (FwdSym <> nil) and (sfForward in FwdSym^.Flags) then
   begin
     if Token = toProcedure then
       NewSym := CreateSymbol(scProc, '')
@@ -7920,7 +7926,7 @@ begin
 
     if NewSym^.Kind <> FwdSym^.Kind then Error('Proc/Func mismatch');
 
-    FwdSym^.IsForward := False;
+    Exclude(FwdSym^.Flags, sfForward);
 
     OpenScope(True);
 
@@ -7959,8 +7965,6 @@ begin
 
     OpenScope(True);
   end;
-
-  NewSym^.IsStdCall := True;
 
   if FwdSym = nil then
   begin
@@ -8022,7 +8026,7 @@ begin
       if Scanner.Token = toExternal then
       begin
         NextToken;
-        NewSym^.IsExternal := True;
+        Include(NewSym^.Flags, sfExternal);
         if Scanner.Token = toString then
         begin
           NewSym^.Tag := Scanner.StrValue;
@@ -8033,9 +8037,9 @@ begin
       end
       else if Scanner.Token = toForward then
       begin
-        NewSym^.IsForward := True;
+        Include(NewSym^.Flags, sfForward);
         (* Callers before the body need to know where it will live. *)
-        NewSym^.Banked := Banked;
+        if Banked then Include(NewSym^.Flags, sfBanked);
         NewSym^.BankNo := CurrentBank;
         NextToken;
       end
@@ -8043,9 +8047,9 @@ begin
       begin
         S := LowerCase(Scanner.StrValue);
         if S = 'stdcall' then
-          NewSym^.IsStdCall := True
+          Exclude(NewSym^.Flags, sfRegister)
         else if S = 'register' then
-          NewSym^.IsStdCall := False
+          Include(NewSym^.Flags, sfRegister)
         else Error('Unknown modifier ' + S);
 
         NextToken;
@@ -8055,7 +8059,7 @@ begin
       NextToken;
     end;
 
-    if NewSym^.IsForward then
+    if sfForward in NewSym^.Flags then
     begin
       if SymbolTable^.Kind = scScope then
       begin
@@ -8071,7 +8075,7 @@ begin
     end
   end;
 
-  if not NewSym^.IsExternal and not NewSym^.IsForward then
+  if NewSym^.Flags * [sfExternal, sfForward] = [] then
   begin
     if (Scanner.Token = toInline) then
     begin
@@ -8088,9 +8092,12 @@ begin
     end
     else
     begin
-      if (FwdSym <> nil) and ((NewSym^.Banked <> Banked) or (Banked and (NewSym^.BankNo <> CurrentBank))) then
+      if (FwdSym <> nil) and (((sfBanked in NewSym^.Flags) <> Banked) or (Banked and (NewSym^.BankNo <> CurrentBank))) then
         Error('Forward declaration and body must be in the same overlay');
-      NewSym^.Banked := Banked;
+      if Banked then
+        Include(NewSym^.Flags, sfBanked)
+      else
+        Exclude(NewSym^.Flags, sfBanked);
       NewSym^.BankNo := CurrentBank;
       //if Banked then WriteLn('Proc/Func ', NewSym^.Name, ' is in bank ', CurrentBank);
 
