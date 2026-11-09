@@ -1157,6 +1157,12 @@ type
   // Flags: Forward, External, Register, Magic, Reference, Writable, Relative, Sizable, Addressable
 
   (**
+   * Some forward-defined pointer types needed for our symbol table.
+   *)
+  PSymbol = ^TSymbol;
+  PDependency = ^TDependency;
+
+  (**
    * Represents an entry in our symbol table. The symbol table is a linked list
    * that operates a bit like a stack: New identifiers are put at the front and
    * may shadow existing ones. Identifiers are removed in reverse order once
@@ -1166,7 +1172,6 @@ type
    * size of a type. This, although working, is slightly ugly and maybe worth a
    * clean-up.
    *)
-  PSymbol = ^TSymbol;
   TSymbol = record
     Name: String;                       // Name of the symbol
     Kind: TSymbolClass;                 // Kind of the symbol
@@ -1186,10 +1191,20 @@ type
     IsExternal: Boolean;                // External, to be resolved by assembler
     SavedParams: PSymbol;               // Original parameters, forward-case only
     IsAlive: Boolean;
-    Deps: array[0..127] of PSymbol;
-    DepCount: Integer;
+    DependsOn: PDependency;             // Procedures/functions this one calls
+    CalledInBlock: Integer;             // Last global block calling this one
     Banked: Boolean;
     BankNo: Byte;
+  end;
+
+  (**
+   * An entry in the list of dependencies of a global procedure or function,
+   * i.e. another global procedure or function it calls (directly or from one
+   * of its nested ones). Used for dependency analysis.
+   *)
+  TDependency = record
+    Symbol: PSymbol;                    // The procedure/function called
+    Next: PDependency;                  // Next entry, nil at the end
   end;
 
 var
@@ -1210,6 +1225,13 @@ var
   LastBuiltIn: PSymbol = nil;
 
   CurrentBlock: PSymbol = nil;
+
+  (**
+   * Number of global blocks seen so far, incremented when entering one. A
+   * symbol whose CalledInBlock equals it is already in the dependency list of
+   * CurrentBlock, so dependency analysis doesn't have to search that list.
+   *)
+  BlockCount: Integer = 0;
 
   (**
    * Nesting level and variable offset. Maintained by compiler.
@@ -1260,8 +1282,16 @@ const
 procedure FreeAndNilSymbol(var Sym: PSymbol);
 var
   Tmp: PSymbol;
+  Dep: PDependency;
 begin
   Tmp := Sym^.Prev;
+
+  while Sym^.DependsOn <> nil do
+  begin
+    Dep := Sym^.DependsOn^.Next;
+    Dispose(Sym^.DependsOn);
+    Sym^.DependsOn := Dep;
+  end;
 
   if Sym^.Kind = scRecordType then
     while Sym^.DataType <> nil do
@@ -1332,8 +1362,6 @@ begin
         if IsAlive then
         begin
           Emit('__USE' + Tag, 'equ 1', '');
-//          for I := 0 to DepCount - 1 do
-//            Deps[I]^.IsAlive := True;
         end
         else
           Emit('__USE' + Tag, 'equ 0', '');
@@ -1356,7 +1384,7 @@ end;
 
 procedure Dependencies(Sym: PSymbol);
 var
-  I: Integer;
+  Dep: PDependency;
 begin
   with Sym^ do
   begin
@@ -1368,28 +1396,31 @@ begin
 
     IsAlive := True;
 
-    for I := 0 to DepCount - 1 do
-      Dependencies(Deps[I]);
+    Dep := DependsOn;
+    while Dep <> nil do
+    begin
+      Dependencies(Dep^.Symbol);
+      Dep := Dep^.Next;
+    end;
   end;
 end;
 
 procedure AddDependency(Src, Dst: PSymbol);
 var
-  I: Integer;
+  Dep: PDependency;
 begin
     if (Src <> nil) then
     begin
-      if Dst <> Src then with Src^ do
+      if (Dst <> Src) and (Dst^.CalledInBlock <> BlockCount) then with Src^ do
       begin
-        for I := 0 to DepCount - 1 do
-          if Deps[I] = Dst then Exit;
-
-        if DepCount = 128 then Error('Too many dependencies'); (* TODO Fix me! *)
+        Dst^.CalledInBlock := BlockCount;
 
         //WriteLn(CurrentBlock^.Name, ' depends on ', Sym^.Name);
 
-        Deps[DepCount] := Dst;
-        Inc(DepCount);
+        New(Dep);
+        Dep^.Symbol := Dst;
+        Dep^.Next := DependsOn;
+        DependsOn := Dep;
       end
     end
     else
@@ -8397,6 +8428,7 @@ begin
     (* Calls from nested procedures count as calls from this block. *)
     PrevBlock := CurrentBlock;
     CurrentBlock := Sym;
+    Inc(BlockCount);
   end;
 
   ParseDeclarations(Sym);
@@ -8536,6 +8568,7 @@ begin
   Scanner.Token := toNone;
   CurrentScope := nil;
   CurrentBlock := nil;
+  BlockCount := 0;
   LastBuiltIn := nil;
 
   ClearStrings;
