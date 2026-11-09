@@ -3459,21 +3459,37 @@ begin
 end;
 
 (**
- * Encodes the given Pascal string so that the assembler will accept it in a db
- * statement. Mostly escaping of problematic characters.
+ * Emits the given Pascal string (length byte first) as db statements, with the
+ * given tag on the first one. Mostly escaping of problematic characters. Long
+ * strings are split over several lines, because sjasmplus accepts at most 128
+ * bytes per db. The peephole optimizer never merges lines into more than 80
+ * characters, so it cannot undo this.
  *)
-function EncodeAsmStr(const S: String): String;
+procedure EmitAsmStr(Tag: String; const S: String);
+const
+  MaxBytes = 64;
 var
   T: String;
   Quotes: Boolean;
-  I: Integer;
+  I, Bytes: Integer;
   C: Char;
 begin
-  T := IntToStr(Length(S));
+  T := 'db ' + IntToStr(Length(S));
+  Bytes := 1;
   Quotes := False;
 
   for I := 1 to Length(S) do
   begin
+    if Bytes = MaxBytes then
+    begin
+      if Quotes then T := T + '"';
+      Emit(Tag, T, '');
+      Tag := '';
+      T := 'db ';
+      Bytes := 0;
+      Quotes := False;
+    end;
+
     C := S[I];
     if (C < ' ') or (C > '~') or (C = '"') or (C = '´') or (C = '\') then
     begin
@@ -3482,22 +3498,26 @@ begin
         T := T + '"';
         Quotes := False;
       end;
-      T := T + ',' + IntToStr(Ord(C));
+      if Bytes <> 0 then T := T + ',';
+      T := T + IntToStr(Ord(C));
     end
     else
     begin
       if not Quotes then
       begin
-        T := T + ',"';
+        if Bytes <> 0 then T := T + ',';
+        T := T + '"';
         Quotes := True;
       end;
       T := T + C;
     end;
+
+    Inc(Bytes);
   end;
 
   if Quotes then T := T + '"';
 
-  EncodeAsmStr := T;
+  Emit(Tag, T, '');
 end;
 
 (**
@@ -3513,7 +3533,7 @@ begin
   while Strings <> Stop do
   begin
     EmitC('');
-    Emit(Strings^.Tag, 'db ' + EncodeAsmStr(Strings^.Value), '');
+    EmitAsmStr(Strings^.Tag, Strings^.Value);
     Temp := Strings^.Next;
     Dispose(Strings);
     Strings := Temp;
@@ -7141,7 +7161,7 @@ begin
   else if DataType^.Kind = scStringType then
   begin
     S := ParseStringLiteral;
-    Emit('', 'db ' + EncodeAsmStr(S), '');
+    EmitAsmStr('', S);
     if Length(S) < DataType^.Value - 1 then
       Emit('', ZeroFill(DataType^.Value - Length(S) - 1), '');
   end
