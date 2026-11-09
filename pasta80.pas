@@ -8092,6 +8092,8 @@ begin
     end
     else
     begin
+      if sfRegister in NewSym^.Flags then
+        Error('Register calling convention requires external or inline');
       if (FwdSym <> nil) and (((sfBanked in NewSym^.Flags) <> Banked) or (Banked and (NewSym^.BankNo <> CurrentBank))) then
         Error('Forward declaration and body must be in the same overlay');
       if Banked then
