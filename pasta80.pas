@@ -9,12 +9,23 @@ program Pasta;
 uses
   {$ifdef darwin} BaseUnix, {$endif} SysUtils, Keyboard, Dos, Math, Process;
 
-const
-  Version = '1.00';
+{$i rtl/version.inc}
 
 (* -------------------------------------------------------------------------- *)
 (* --- Utility functions ---------------------------------------------------- *)
 (* -------------------------------------------------------------------------- *)
+
+(**
+ * Returns the compiler version in human-readable form, e.g. 100 -> "1.00".
+ *)
+function VersionStr: String;
+var
+  S: String;
+begin
+  S := IntToStr(Version);
+  Insert('.', S, Length(S) - 1);
+  VersionStr := S;
+end;
 
 function ReplaceChar(S: String; C, D: Char): String;
 var
@@ -894,6 +905,14 @@ procedure Doctor;
 var
   S: String;
 begin
+  S := GetUserDir + '/.pasta80.cfg';
+
+  WriteLn;
+  WriteLn('--- Settings ---');
+  WriteLn;
+  WriteCheck(FSize(S) <> -1);
+  WriteLn('Read from: ', S);
+  WriteLn;
   WriteLn('--- Compiler ---');
   WriteLn;
   WriteCheck(FSize(HomeDir + '/rtl/system.pas') <> -1);
@@ -8516,6 +8535,10 @@ begin
 
   LastBuiltIn := SymbolTable;
 
+  Sym := Lookup('Version', LastBuiltIn, nil);
+  if (Sym = nil) or (Sym^.Kind <> scConst) or (Sym^.Value <> Version) then
+    Error('Compiler and RTL version mismatch. Please check --config.');
+
   Sym := Lookup('FileRec', LastBuiltIn, nil);
   if Sym <> nil then
     LookupBuiltInOrFail('File')^.Value := Sym^.Value;
@@ -9161,9 +9184,9 @@ procedure Copyright(Ide: Boolean);
 begin
   WriteLn('----------------------------------------');
   if Ide then
-    WriteLn(#27'[1m', 'PASTA/80 Pascal System', #27'[m', 'Version ' + Version:18)
+    WriteLn(#27'[1m', 'PASTA/80 Pascal System', #27'[m', 'Version ' + VersionStr:18)
   else
-    WriteLn('PASTA/80 Pascal System', 'Version ' + Version:18);
+    WriteLn('PASTA/80 Pascal System', 'Version ' + VersionStr:18);
 
   if Binary = btZXN then
     WriteLn(BinaryStr[Binary] + ', Z80N':40)
@@ -9484,7 +9507,7 @@ begin
   end;
 
   WriteLn('======================================');
-  WriteLn('Results of PASTA/80 version ', Version, ' tests');
+  WriteLn('Results of PASTA/80 version ', VersionStr, ' tests');
   WriteLn('======================================');
 
   WriteLn;
@@ -9726,7 +9749,7 @@ end;
 begin
   if ParamStr(1) = '--version' then
   begin
-    WriteLn(Version);
+    WriteLn(VersionStr);
     Halt;
   end;
 
