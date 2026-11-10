@@ -18,6 +18,7 @@ const
   NegLo = -100;
 
 type
+  Color  = (Red, Green, Blue);
   Small  = 10 .. 20;     { one byte wide }
   Wide   = 0 .. 30000;   { two bytes wide }
   Letter = 'a' .. 'z';   { one byte wide }
@@ -32,6 +33,495 @@ var
   Neg:    Signed;
   B:      Byte;
   I:      Integer;
+
+(* Real numbers and the conversion of numbers to and from text: Str, Val
+   and formatted Write. Moved here from core.pas to make room there. *)
+
+procedure TestReal;
+var
+  X, Y, Z: Real;
+  I: Integer;
+  S: String;
+
+  function Equals(X, Y: Real): Boolean;
+  begin
+    X := Int(X * 100.0 + 0.5) / 100.0;
+    Y := Int(Y * 100.0 + 0.5) / 100.0;
+    Equals := X = Y;
+  end;
+
+begin
+  WriteLn('--- TestReal ---');
+  WriteLn;
+
+  WriteLn(' 0.0=', 0.0);
+  WriteLn(' 1.0=', 1.0);
+  WriteLn('-1.0=', -1.0);
+  WriteLn;
+  WriteLn('MaxReal=', MaxReal);
+  WriteLn;
+
+  Str(MaxReal, S);
+  Assert(S = ' 1.701411835E+38');
+
+  Assert(0.0 = 0.0);
+  Assert(0.0 <> 1.0);
+
+  Assert(0.0 <= 0.0);
+  Assert(0.0 <= 1.0);
+  Assert(0.0 < 1.0);
+
+  Assert(1.0 >= 1.0);
+  Assert(1.0 >= 0.0);
+  Assert(1.0 > 0.0);
+
+  Assert(-1.0 < 1.0);
+
+  Assert(1.0E37 > 1.0E36);
+  Assert(-1.0E37 < -1.0E36);
+
+  Assert(4.0 - 4.0 - 4.0 = -4.0);
+
+  X := Pi;
+  WriteLn('X=', X);
+  Assert(X = 3.14159265359);
+
+  Y := (1.5 + 0.5) * Pi;
+  WriteLn('Y=', Y);
+  Assert((Y > 6.28) and (Y < 6.29));
+
+  Z := Pi / 8.0;
+  WriteLn('Z=', Z);
+  Assert((Z > 0.39) and (Z < 0.40));
+
+  Writeln;
+  WriteLn('|        X         |      Sin(X)      |      Cos(X)      |');
+  WriteLn('|------------------|------------------|------------------|');
+
+  X := 0.0;
+  I := 0;
+  while X <= Y do
+  begin
+    WriteLn('| ', X, ' | ', Sin(X), ' | ', Cos(X), ' |');
+    X := X + Z;
+    I := I + 1;
+  end;
+
+  Writeln;
+  WriteLn('|        X         |      Sin(X)      |      Cos(X)      |');
+  WriteLn('|------------------|------------------|------------------|');
+
+  X := 0.0;
+  I := 0;
+  while X <= Y do
+  begin
+    WriteLn('| ', X:16:10, ' | ', Sin(X):16:10, ' | ', Cos(X):16:10, ' |');
+    X := X + Z;
+    I := I + 1;
+  end;
+
+  Assert(X > Y);
+  Assert(I = 17);
+
+  Assert(Sin(0.0) = 0.0);
+  Assert(Sin(Pi / 2.0) = 1.0);
+
+  Assert(Cos(0.0) = 1.0);
+  Assert(Cos(Pi / 2.0) = 0.0);
+
+  Assert(Tan(0.0) = 0.0);
+  Assert(Equals(Tan(Pi / 4.0), Sin(Pi / 4.0) / Cos(Pi / 4.0)));
+
+  Assert(Equals(ArcTan(Tan(Pi / 4.0)), Pi / 4.0));
+
+  Assert(Sqr(4.0) = 16.0);
+  Assert(Sqrt(16.0) = 4.0);
+
+  Assert(Abs(10.0) = 10.0);
+  Assert(Abs(-10.0) = 10.0);
+
+  Assert(Equals(Exp(1.0), 2.71828182846));
+  Assert(Equals(Ln(2.71828182846), 1.0));
+
+  Assert(Equals(Log(10000.0), 4.0));
+
+  Assert(Equals(Frac(Pi), 0.14159));
+
+  WriteLn(Frac(-Pi));
+
+  Assert(Equals(Frac(-Pi), -0.14159));
+
+  Assert(Int(Pi) = 3.0);
+  Assert(Int(-Pi) = -3.0);
+
+  Assert(Trunc(Pi) = 3);
+  Assert(Trunc(-Pi) = -3);
+
+  Assert(Round(3.7) = 4);
+  Assert(Round(-3.7) = -4);
+
+  X := 0.0;
+  Y := 0;
+  Assert(X = Y);
+
+  WriteLn(Y);
+
+  X := 1.0;
+  Y := 1;
+  Assert(X = Y);
+
+  WriteLn(Y);
+
+  Assert(1.0 + 1 = 2.0);
+  Assert(2 + 1.0 = 3.0);
+
+  Assert(4.0 + - 4.0 = 0.0);
+  Assert(4.0 - - 4.0 = 8.0);
+
+  Assert(2.0 * - 4.0 = - 8.0);
+  Assert(8.0 / - 4.0 = - 2.0);
+
+  Assert(10.0 / 2.0 * 5.0 = 25.0);
+
+  WriteLn;
+end;
+
+procedure TestWriteFormat;
+
+const
+  C: Char = 'X';
+
+  procedure TestWriteDefault;
+  begin
+    Writeln('Now testing default format...');
+    WriteLn;
+
+    WriteLn('|', 0, '|');
+    WriteLn('|', 1, '|');
+    WriteLn('|', -1, '|');
+    WriteLn('|', 1234, '|');
+    WriteLn('|', -1234, '|');
+    WriteLn('|', 12345, '|');
+    WriteLn('|', -12345, '|');
+
+    Writeln;
+
+    WriteLn('|', C, '|');
+
+    Writeln;
+
+    WriteLn('|', False, '|');
+    WriteLn('|', True, '|');
+    WriteLn('|', Red, '|');
+    WriteLn('|', Green, '|');
+    WriteLn('|', Blue, '|');
+
+    Writeln;
+
+    WriteLn('|', '', '|');
+    WriteLn('|', 'ZX', '|');
+    WriteLn('|', 'Spectrum', '|');
+
+    Writeln;
+
+    WriteLn('|', 1.0, '|');
+    WriteLn('|', 0.0, '|');
+    WriteLn('|', -1.0, '|');
+    WriteLn('|', 1234.5678, '|');
+    WriteLn('|', -1234.5678, '|');
+
+    WriteLn;
+  end;
+
+  procedure TestWriteFormat1(Width: Integer);
+  begin
+    Writeln('Now testing :', Width, ' format...');
+    WriteLn;
+
+    WriteLn('|', 0:Width, '|');
+    WriteLn('|', 1:Width, '|');
+    WriteLn('|', -1:Width, '|');
+    WriteLn('|', 1234:Width, '|');
+    WriteLn('|', -1234:Width, '|');
+    WriteLn('|', 12345:Width, '|');
+    WriteLn('|', -12345:Width, '|');
+
+    Writeln;
+
+    WriteLn('|', C:Width, '|');
+
+    Writeln;
+
+    WriteLn('|', False:Width, '|');
+    WriteLn('|', True:Width, '|');
+    WriteLn('|', Red:Width, '|');
+    WriteLn('|', Green:Width, '|');
+    WriteLn('|', Blue:Width, '|');
+
+    Writeln;
+
+    WriteLn('|', '':Width, '|');
+    WriteLn('|', 'ZX':Width, '|');
+    WriteLn('|', 'Spectrum':Width, '|');
+
+    Writeln;
+
+    WriteLn('|', 1.0:Width, '|');
+    WriteLn('|', 0.0:Width, '|');
+    WriteLn('|', -1.0:Width, '|');
+    WriteLn('|', 1234.5678:Width, '|');
+    WriteLn('|', -1234.5678:Width, '|');
+
+    WriteLn;
+  end;
+
+  procedure TestWriteFormat2(Width: Integer; Decimals: Integer);
+  begin
+    Writeln('Now testing :', Width, ':', Decimals, ' format...');
+    WriteLn;
+
+    WriteLn('|', 1.0:Width:Decimals, '|');
+    WriteLn('|', 0.0:Width:Decimals, '|');
+    WriteLn('|', -1.0:Width:Decimals, '|');
+    WriteLn('|', 1234.5678:Width:Decimals, '|');
+    WriteLn('|', -1234.5678:Width:Decimals, '|');
+
+    WriteLn;
+  end;
+
+begin
+  Writeln('--- TestWriteFormat ---');
+  WriteLn;
+
+  TestWriteDefault;
+
+  TestWriteFormat1(0);
+  TestWriteFormat1(5);
+  TestWriteFormat1(10);
+  TestWriteFormat1(20);
+
+  TestWriteFormat2(0, 0);
+  TestWriteFormat2(0, 5);
+  TestWriteFormat2(0, 10);
+  TestWriteFormat2(5, 5);
+  TestWriteFormat2(10, 5);
+  TestWriteFormat2(20, 5);
+end;
+
+procedure TestStr;
+var
+  S: String[31];
+  C: Color;
+  Src: String;
+begin
+  WriteLn('--- TestStr ---');
+
+  Src := 'Hi';
+
+  { Integer }
+  Str(0, S);        Assert(S = '0');
+  Str(1, S);        Assert(S = '1');
+  Str(-1, S);       Assert(S = '-1');
+  Str(32767, S);    Assert(S = '32767');
+  Str(-32768, S);   Assert(S = '-32768');
+
+  { Integer with width }
+  Str(42:0, S);     Assert(S = '42');
+  Str(42:5, S);     Assert(S = '   42');
+  Str(-42:5, S);    Assert(S = '  -42');
+  Str(42:1, S);     Assert(S = '42');
+
+  { Char }
+  Str('A', S);      Assert(S = 'A');
+  Str('Z', S);      Assert(S = 'Z');
+
+  { Char with width }
+  Str('A':0, S);    Assert(S = 'A');
+  Str('A':1, S);    Assert(S = 'A');
+  Str('A':5, S);    Assert(S = '    A');
+
+  { String }
+  Str(Src, S);      Assert(S = 'Hi');
+  Str('Hi', S);     Assert(S = 'Hi');
+
+  { String with width. A width below the length must not truncate, and one
+    above the destination's capacity must clamp to it. }
+  Str(Src:0, S);    Assert(S = 'Hi');
+  Str(Src:1, S);    Assert(S = 'Hi');
+  Str(Src:5, S);    Assert(S = '   Hi');
+  Str('Hi':5, S);   Assert(S = '   Hi');
+  Str(Src:40, S);   Assert(Length(S) = 31);
+
+  { Real - default format }
+  Str(0.0, S);      Assert(S = ' 0.000000000E+00');
+  Str(1.0, S);      Assert(S = ' 1.000000000E+00');
+  Str(-1.0, S);     Assert(S = '-1.000000000E+00');
+  Str(100.0, S);    Assert(S = ' 1.000000000E+02');
+
+  { Real with width (scientific) - width is ignored for scientific format }
+  Str(1.0:0, S);    Assert(S = ' 1.0E+00');
+  Str(1.0:8, S);    Assert(S = ' 1.0E+00');
+
+  { Real with width and decimals (fixed) }
+  Str(0.0:0:2, S);      Assert(S = '0.00');
+  Str(1.0:0:2, S);      Assert(S = '1.00');
+  Str(-1.0:0:2, S);     Assert(S = '-1.00');
+  Str(3.14159:0:2, S);  Assert(S = '3.14');
+  Str(3.14159:8:2, S);  Assert(S = '    3.14');
+
+  { Regression test for #142: A negative Real that rounds to a
+    displayed zero must keep its sign (Turbo Pascal 3+ behavior). }
+  Str(-0.00004:8:3, S); Assert(S = '  -0.000');
+
+  { Enum }
+  for C := Red to Blue do
+  begin
+    Str(C, S);
+    case C of
+      Red:   Assert(S = 'Red');
+      Green: Assert(S = 'Green');
+      Blue:  Assert(S = 'Blue');
+    end;
+  end;
+
+  { Enum with width }
+  Str(Red:6, S);    Assert(S = '   Red');
+  Str(Green:6, S);  Assert(S = ' Green');
+  Str(Blue:6, S);   Assert(S = '  Blue');
+end;
+
+procedure TestVal;
+
+  type
+    TColor = (Red, Yellow, Green, None);
+
+  var
+    I: Integer;
+    R: Real;
+    C: TColor;
+
+  procedure ValInt(S: String; ExpectVal, ExpectErr: Integer);
+  var
+    V, E: Integer;
+  begin
+    V := -1234;
+    E := -5678;
+
+    Val(S, V, E);
+
+    WriteLn('''', S, ''' -> ', V, ', ', E, ' [Expected ', ExpectVal, ', ', ExpectErr, ']');
+
+    Assert(V = ExpectVal);
+    Assert(E = ExpectErr)
+  end;
+
+  procedure ValReal(S: String; ExpectVal: Real; ExpectErr: Integer);
+  var
+    V: Real;
+    E: Integer;
+  begin
+    V := -1234.0;
+    E := -5678;
+
+    Val(S, V, E);
+
+    WriteLn('''', S, ''' -> ', V, ', ', E, ' [Expected ', ExpectVal, ', ', ExpectErr, ']');
+
+    Assert(V = ExpectVal);
+    Assert(E = ExpectErr)
+  end;
+
+  procedure ValEnum(S: String; ExpectVal: TColor; ExpectErr: Integer);
+  var
+    V: TColor;
+    E: Integer;
+  begin
+    V := None;
+    E := -1;
+
+    Val(S, V, E);
+
+    WriteLn('''', S, ''' -> ', V, ', ', E, ' [Expected ', ExpectVal, ', ', ExpectErr, ']');
+
+    Assert(V = ExpectVal);
+    Assert(E = ExpectErr)
+  end;
+
+begin
+  WriteLn('--- TestVal ---');
+
+  ValInt('100', 100, 0);
+  ValInt('+100', 100, 0);
+  ValInt('-100', -100, 0);
+  ValInt('42X', -1234, 3);
+  ValInt('X42', -1234, 1);
+  ValInt('', -1234, 1);
+  ValInt('-', -1234, 2);
+  ValInt('+', -1234, 2);
+
+  { Anything past 31 characters is rejected outright: no number, Real or
+    identifier needs more, and the limit is what lets the converters write
+    a terminator behind the text without asking who owns the memory. The
+    reported position is the first one beyond what is accepted. }
+  ValInt('1111111111111111111111111111111111111111', -1234, 32);
+
+  ValReal('100', 100.0, 0);
+  ValReal('+100', 100.0, 0);
+  ValReal('-100', -100.0, 0);
+  ValReal('100.', 100.0, 0);
+  ValReal('100.0', 100.0, 0);
+  ValReal('+100.0', 100.0, 0);
+  ValReal('-100.0', -100.0, 0);
+
+  ValReal('2.0E02', 200.0, 0);
+  ValReal('+2.0E02', 200.0, 0);
+  ValReal('-2.0E02', -200.0, 0);
+
+  ValReal('2.0E+02', 200.0, 0);
+  ValReal('2.0E-02', 0.02, 0);
+
+  ValReal('3.0e03', 3000, 0);
+  ValReal('3.0E3', 3000, 0);
+
+  ValReal('1.234E02A', -1234.0, 9);
+  ValReal('X42.0', -1234.0, 1);
+  ValReal('', -1234.0, 1);
+  ValReal('-', -1234.0, 2);
+  ValReal('+', -1234.0, 2);
+  ValReal('4.0E', -1234.0, 5);
+  ValReal('4.0E+', -1234.0, 6);
+  ValReal('4.0E-', -1234.0, 6);
+
+  ValEnum('Red', Red, 0);
+  ValEnum('Yellow', Yellow, 0);
+  ValEnum('Green', Green, 0);
+(*
+  ValEnum('red', Red, 0);
+  ValEnum('yellow', Yellow, 0);
+  ValEnum('green', Green, 0);
+  ValEnum('RED', Red, 0);
+  ValEnum('YELLOW', Yellow, 0);
+  ValEnum('GREEN', Green, 0);
+*)
+  ValEnum('blue', None, 1);
+  ValEnum('Reddish', None, 1);
+  ValEnum('', None, 1);
+
+  { The two-argument form has no error variable and stops the program on bad
+    input, so only the succeeding side can be checked here -- the other one
+    is tests/errors/valfmt.pas. }
+  I := -1234;
+  Val('123', I);
+  Assert(I = 123);
+
+  R := -1234.0;
+  Val('2.5', R);
+  Assert((R > 2.4) and (R < 2.6));
+
+  C := None;
+  Val('Green', C);
+  Assert(C = Green);
+end;
 
 (* Unary minus used to be rejected outright for subranges ("Invalid type"),
    and not only complemented the low byte. Both now reduce the subrange to
@@ -269,6 +759,11 @@ begin
 end;
 
 begin
+  TestReal;
+  TestWriteFormat;
+  TestStr;
+  TestVal;
+
   TestUnaryOnSubranges;
   TestIncDecOnSubranges;
   TestNotOnByte;
