@@ -187,7 +187,7 @@ begin
   { CP/M has no file size of its own: BDOS 35 fills in the record count when
     the file is opened and never again, so the RTL mirrors it in the FCB and
     grows it by hand on every write that reaches past the end (the
-    "if F.RL > F.SL" in BlockBlockWrite, rtl/cpm.pas).
+    "if F.RL > F.SL" in BlockBlockWrite, rtl/bdos.pas).
 
     That hand-kept count is only observable while the file is still open --
     every other FileSize below is preceded by a Close/Reset and therefore
