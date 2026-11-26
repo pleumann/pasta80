@@ -172,8 +172,7 @@ __init:         ld      hl, ($0006)
                 sbc     hl,de
                 jr      c,__memerr
 
-                ex      de,hl
-                ld      sp,hl
+                ld      sp,STACK_TOP    ; Below the overlay window, if any
 
                 call    main
 
