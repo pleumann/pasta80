@@ -15,8 +15,8 @@
 ; active overlays. Up to 16 levels of nested overlay switches are possible.
 ;
 ; A platform that supports overlays needs to provide a "banksel" function that
-; switches to the overlay passed in A. In theory it is also possible to support
-; overlays via disk files, but these would have to i) contain rather complex
+; switches to the overlay passed in A. On CP/M, banksel loads the overlay from
+; a file (see fileovr.asm). Such overlays should i) contain rather complex
 ; (= long-running) routines to outweigh the overhead of disk loading and ii) be
 ; compiled in non-absolute mode, so local variables are stored on the stack and
 ; don't get lost when the routine calls into another overlay.

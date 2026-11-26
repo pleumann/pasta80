@@ -22,18 +22,24 @@ function SegInfo(Name, Start, End, MaxLen, Where)
     end
 end
 
-function OvrInfo(Number, Is128K)
+-- Reports the size and location of an overlay. Kind tells where overlays live:
+-- "bank" (ZX 128K), "page" (ZX Next), "addr" (Agon) or "file" (CP/M).
+function OvrInfo(Number, Kind)
     Page = sj.calc(string.format("OVR_%d_PAGE", Number))
     Start = sj.calc(string.format("OVR_%d_START", Number))
     End = sj.calc(string.format("OVR_%d_END", Number))
 
-    if Is128K == 2 then
-        SegInfo(string.format("Overlay %2d", Number), Start, End, 8192, string.format("at addr $%05X", 0x40000 + Page * 8192))
-    elseif Is128K == 1 then
-        SegInfo(string.format("Overlay %2d", Number), Start, End, 8192, string.format("in bank %2d", Page))
+    if Kind == "file" then
+        Where = string.format("in file .o%02d", Page)
+    elseif Kind == "addr" then
+        Where = string.format("at addr $%05X", 0x40000 + Page * 8192)
+    elseif Kind == "bank" then
+        Where = string.format("in bank %2d", Page)
     else
-        SegInfo(string.format("Overlay %2d", Number), Start, End, 8192, string.format("in page %2d", Page))
+        Where = string.format("in page %2d", Page)
     end
+
+    SegInfo(string.format("Overlay %2d", Number), Start, End, 8192, Where)
 end
 
 local Breakpoints = {}

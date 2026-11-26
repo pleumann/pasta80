@@ -29,7 +29,7 @@ The supported Pascal dialect is an almost exact clone of the original [Turbo Pas
 * The three kinds of disk files, that is untyped (`file`), typed (`file of`) and `Text`.
 * A dynamic heap of up to 32767 bytes with `GetMem`, `FreeMem`, `New` and `Dispose`.
 * Inline assembly (via opcodes, not via mnemonics, so [this page](https://clrhome.org/table/) might be handy).
-* Overlays (in memory, Spectrum 128K/Next and Agon only, see below).
+* Overlays (in memory on Spectrum 128K/Next and Agon, loaded from disk on CP/M, see below).
 * Some compiler directives including a preprocessor (see below).
 
 The compiler also has some features that were borrowed from or inspired by later versions of Turbo Pascal:
@@ -215,7 +215,9 @@ address is $FFFF.
 
 When a program uses overlays, the default end address is lowered automatically
 (see [Overlays](#overlays)) depending on the platform. An explicit end address
-above the limit results in an error. The lowest end address you can set is
+above the limit results in an error. On CP/M, the end address stays where it
+is, but the 8K overlay window takes the top of the memory, and the stack starts
+below it. The lowest end address you can set is
 $0FFF, and the start address must be below the end address. In practice, code,
 heap and stack have to fit between the two, otherwise you get a "Program too
 large" error.
@@ -244,9 +246,9 @@ As with `--start`, the address can be given in decimal or hex.
 
 ## Overlays
 
-The ZX Spectrum 128K, ZX Spectrum Next, and Agon targets support overlays. This
-means you can have larger programs than would normally fit into the 64K address
-space of a Z80 machine. The rules are the same as for Turbo Pascal 3.0:
+The CP/M, ZX Spectrum 128K, ZX Spectrum Next, and Agon targets support
+overlays. This means you can have larger programs than would normally fit into
+the 64K address space of a Z80 machine. The rules are the same as for Turbo Pascal 3.0:
 
 - Overlays can be applied to global procedures and functions only, not to nested ones (though nested ones will be overlaid if the containing ones are, too).
 - Overlays cannot be applied to global variables, that is, you cannot use them for data (at least not without tricks).
@@ -279,10 +281,9 @@ begin
 end;
 ```
 
-In contrast to Turbo Pascal 3.0, overlays are not implemented via disk files.
-Instead, they use the additional RAM of the machines. Each overlay can have a
-maximum size of 8K. The compiler manages everything and generates special "far
-calls" whenever necessary.
+Each overlay can have a maximum size of 8K. The compiler manages everything and
+generates special "far calls" whenever necessary. Where the machine has
+additional RAM, the overlays live there. Otherwise they are loaded from disk.
 
 - For the Sinclair machines, the uppermost 16K bank (ZX Spectrum 128K) or 8K
   page (ZX Spectrum Next) will be reserved for overlays. The overlays use RAM
@@ -290,6 +291,13 @@ calls" whenever necessary.
 - For the Agon, a single, sparse overlay file is generated and loaded to
   physical address $50000. Overlays are copied to the physical address range
   $4E000-$4FFFF as needed (the upper 8K of the 64K area for non-ADL programs).
+- For CP/M, each overlay goes into a file of its own, with the name of the
+  program and the extensions `.o00` to `.o99` (much like Turbo Pascal 3.0,
+  which used `.000` and so on). The files have to be on the current drive when
+  the program runs. The uppermost 8K below the end address are the overlay
+  window, and an overlay is loaded into it from disk whenever a far call needs
+  it. Since that takes a while, overlays on CP/M work best for code that is
+  called rarely or runs for a long time once called.
 
 For the ZX targets, ideally combine overlays with the `--tape` parameter, as the tape loaders for 128K
 and Next are fully overlay-aware.
@@ -311,16 +319,16 @@ Overlay  4:  6392 bytes ($C000-$D8F7) in bank  3
 Overlay  5:  6527 bytes ($E000-$F97E) in bank  3
 ```
 
-Overlays are enabled by default and activate automatically when the first `overlay` procedure or function is encountered (assuming the target platform supports them). They are ignored for target platforms that do not support them (currently CP/M, Spectrum 48K and Agon MOSlets). To disable overlays explicitly for any platform, use the `--no-ovr` command line parameter.
+Overlays are enabled by default and activate automatically when the first `overlay` procedure or function is encountered (assuming the target platform supports them). They are ignored for target platforms that do not support them (currently Spectrum 48K and Agon MOSlets). To disable overlays explicitly for any platform, use the `--no-ovr` command line parameter.
 
-Overlays reduce the resident memory available for code, heap and stack: it ends at $BFFF on the 128K and at $DFFF on the Next and Agon, instead of $FFFF. If a program needs a lot of heap and its code fits into resident memory anyway, `--no-ovr` may be the better choice. Programs that don't use `overlay` at all are not affected.
+Overlays reduce the resident memory available for code, heap and stack: it ends at $BFFF on the 128K and at $DFFF on the Next and Agon, instead of $FFFF. On CP/M, it ends 8K below the end address ($BFFF by default). If a program needs a lot of heap and its code fits into resident memory anyway, `--no-ovr` may be the better choice. Programs that don't use `overlay` at all are not affected.
 
 **Caution**: Overlays somewhat break the safety of the Pascal language. Be
 careful when using pointers or `var` parameters for passing data between
 overlays. The memory you refer to may have just been paged out! It might make
 sense to compile your overlays with `{$a-}`, so that all local variables are
 stored on the stack (which is always visible). This is also a good idea for
-the Agon target when having overlays that call into each other. Otherwise
+the Agon and CP/M targets when having overlays that call into each other. Otherwise
 the values of local variables get reset when overlays are switched, which
 can lead to weird effects.
 

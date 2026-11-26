@@ -7,7 +7,7 @@ program Overlays;
    observation, the main criterion is that everything comes out right and
    that the program doesn't crash.
 
-   Without --ovr (or on CP/M) the overlay markers are ignored, so the tests
+   With --no-ovr (or on the 48K) the overlay markers are ignored, so the tests
    must pass there, too. Local variables live on the stack ($a-), so they
    survive calls into other overlays and recursion. *)
 

@@ -1334,6 +1334,16 @@ const
   ToastrackBanks: array[0..9] of Byte = (0, 0, 1, 1, 3, 3, 4, 4, 6, 6);
 
 (**
+ * Returns whether the current target loads its overlays from files (see
+ * ParseFileOverlay and rtl/fileovr.asm), as opposed to keeping them in RAM.
+ * It doesn't say whether the program actually has overlays.
+ *)
+function UsesFileOverlays: Boolean;
+begin
+  UsesFileOverlays := Binary = btCPM;
+end;
+
+(**
  * Returns the program's origin, which can either be the default address for
  * the current target or a custom address set by the user.
  *)
@@ -3441,7 +3451,8 @@ end;
 procedure EmitFooter(BinFile: String);
 var
   BinFile2, Loader: String;
-  I, Is128K: Integer;
+  I: Integer;
+  OvrKind: String;
 
   (**
    * Helper that emits the instructions necessary for writing the ZX overlays
@@ -3491,7 +3502,18 @@ begin
   EmitI('dw 0');           (* Initial free block: Next = nil *)
   EmitI('dw STACK-HEAP');  (* Initial free block: Size = STACK - HEAP *)
   Emit('TEXT_END', '= $', '');
-  Emit('STACK', '= $' + IntToHex(GetLimit + 1 - StackSize, 4), '');
+
+  (* File overlays share an 8K window at the top, and the stack starts below
+   * it. Otherwise the stack starts right at the end address. *)
+  if UsesFileOverlays and (CurrentOverlay <> 0) then
+  begin
+    Emit('OVR_WINDOW', 'equ LIMIT-$2000', '');
+    Emit('STACK_TOP', 'equ OVR_WINDOW', '');
+  end
+  else
+    Emit('STACK_TOP', 'equ LIMIT', '');
+
+  Emit('STACK', '= STACK_TOP-' + IntToStr(StackSize), '');
   EmitI('if HEAP + 32767 < STACK');
   Emit('STACK', '= HEAP + 32767', '');
   EmitI('endif');
@@ -3505,22 +3527,37 @@ begin
   EmitI('LUA');
   EmitI('if sj.calc("__ERRORS__") ~= 0 then print() end');
 
-  EmitI('SegInfo("Program",sj.calc("TEXT"),sj.calc("HEAP"),sj.calc("STACK-TEXT"), "")');
+  (* The resident code ends at HEAP. With file overlays, it may have already
+   * run beyond 64K before an overlay, and the org back to it then wraps
+   * around. The address saved before the overlay still tells the truth. *)
+  EmitI('ProgEnd = sj.calc("HEAP")');
+  if UsesFileOverlays then
+    for I := 0 to CurrentOverlay - 1 do
+      EmitI('ProgEnd = math.max(ProgEnd, sj.calc("OLD_ORG_' + IntToStr(I) + '"))');
+
+  EmitI('SegInfo("Program",sj.calc("TEXT"),ProgEnd,sj.calc("STACK-TEXT"), "")');
   EmitI('SegInfo("Heap",sj.calc("HEAP"),sj.calc("STACK"), 32767, "")');
-  EmitI('SegInfo("Stack",sj.calc("STACK"),sj.calc("LIMIT"),65535, "")');
+  EmitI('SegInfo("Stack",sj.calc("STACK"),sj.calc("STACK_TOP"),65535, "")');
 
   if CurrentOverlay <> 0 then
   begin
     EmitI('print()');
 
-    Is128K := Ord(Binary = btZX128);
-    if Binary = btAgon then Is128K := 2;
+    (* Where the overlays live, which decides how OvrInfo reports them. *)
+    if UsesFileOverlays then
+      OvrKind := 'file'
+    else if Binary = btZX128 then
+      OvrKind := 'bank'
+    else if Binary = btZXN then
+      OvrKind := 'page'
+    else
+      OvrKind := 'addr';
 
     for I := 0 to CurrentOverlay - 1 do
-      EmitI('OvrInfo("' + IntToStr(I) + '",' + IntToStr(Is128K) + ')');
+      EmitI('OvrInfo("' + IntToStr(I) + '","' + OvrKind + '")');
   end;
 
-  EmitI('if sj.calc("HEAP")>sj.calc("STACK") then print() error("\nProgram too large.") end');
+  EmitI('if ProgEnd>sj.calc("STACK") then print() error("\nProgram too large.") end');
   EmitI('if sj.calc("__ERRORS__") ~= 0 then sj.exit() end');
 
   EmitI('ENDLUA');
@@ -3540,7 +3577,10 @@ begin
   end;
 
   if Binary = btCPM then
-    EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100')
+  begin
+    (* The overlays have already been saved, see ParseFileOverlay. *)
+    EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100');
+  end
   else if Binary = btAgon then
   begin
     EmitI('savebin "' + BinFile + '",$0000,TEXT_END');
@@ -3774,6 +3814,12 @@ begin
         EmitI('call overload');
         EmitI('ld a,8');
         EmitI('call banksel');
+      end
+      else if UsesFileOverlays then
+      begin
+        (* Nothing loaded yet, so no overlay number may match. *)
+        EmitI('ld a,$ff');
+        EmitI('ld (curpage),a');
       end;
     end;
   end
@@ -8292,8 +8338,8 @@ end;
 function SupportsOverlays(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
-    btAgon:   SupportsOverlays := Format = tfBinary;
-    btCPM,
+    btAgon,
+    btCPM:    SupportsOverlays := Format = tfBinary;
     btZX:     SupportsOverlays := False;
     btZX128,
     btZXN:    SupportsOverlays := True;
@@ -8470,6 +8516,78 @@ begin
 end;
 
 (**
+ * Returns the name of the overlay files in CP/M's FCB format (8 + 3 chars,
+ * upper case, padded with spaces). The last two characters of the extension
+ * are placeholders for the overlay number, which the loader fills in.
+ *)
+function OverlayFcbName: String;
+var
+  S: String;
+  P: Integer;
+begin
+  S := UpperStr(NameOnly(BinFile));
+  P := Pos('.', S);
+  if P <> 0 then S := Copy(S, 1, P - 1);
+  S := Copy(S, 1, 8);
+  while Length(S) < 8 do S := S + ' ';
+  OverlayFcbName := S + 'O00';
+end;
+
+(**
+ * Parses an overlay for targets that load overlays from files (CP/M). Like on
+ * the other platforms, all overlays share a fixed 8K window, here just below
+ * the end address. Each overlay goes into a file of its own (.o00 to .o99),
+ * like in TP3, so they don't take more disk space than needed. The overlay is
+ * assembled right into the window, saved to its file, and then the resident
+ * code continues where it left off. The window is never used by resident code
+ * (unless the program is too large anyway), and the overlay can't exceed the
+ * window, so this never writes outside the 64K of the assembler's memory.
+ *)
+procedure ParseFileOverlay(Sym: PSymbol);
+var
+  S, T: String;
+  OldStrings: PStringLiteral;
+begin
+  if CurrentOverlay = 100 then Error('Too many overlays');
+
+  CurrentBank := CurrentOverlay;
+
+  S := IntToStr(CurrentOverlay);
+  T := Copy('0', Length(S), 1) + S;
+
+  Emit('OLD_ORG_' + S, 'equ $', '');
+  EmitI('org OVR_WINDOW');
+  Emit('OVR_' + S + '_START', 'equ $', '');
+  Emit('OVR_' + S + '_PAGE', 'equ ' + S, '');
+
+  Banked := True;
+  OldStrings := Strings;
+
+  while Scanner.Token = toOverlay do
+  begin
+    NextToken;
+
+    if not ((Scanner.Token = toProcedure) or (Scanner.Token = toFunction)) then
+      Error('Procedure or function expected');
+
+    ParseProcFunc(Sym);
+  end;
+
+  EmitStrings(OldStrings);
+
+  Emit('OVR_' + S + '_END', 'equ $', '');
+
+  EmitI('assert OVR_' + S + '_END-OVR_' + S + '_START <= $2000');
+  EmitI('savebin "' + ChangeExt(BinFile, '.o' + T) + '",OVR_' + S + '_START'
+    + ',OVR_' + S + '_END-OVR_' + S + '_START');
+  EmitI('org OLD_ORG_' + S);
+
+  Banked := False;
+
+  Inc(CurrentOverlay);
+end;
+
+(**
  * Parses a declaration part, which can contain the following elements any
  * number of times and in any order: constants, types, variables, labels,
  * procedures, and functions.
@@ -8572,6 +8690,8 @@ begin
         ParseNextOverlay(Sym)
       else if (Binary = btAgon) and OverlaysActive then
         ParseAgonOverlay(Sym)
+      else if UsesFileOverlays and OverlaysActive then
+        ParseFileOverlay(Sym)
       else
         NextToken;
     end
@@ -8720,7 +8840,13 @@ begin
   begin
     EmitI('include "' + PosixToNative(HomeDir + '/rtl/overlays.asm"'));
     if Binary = btAgon then
-      EmitI('include "' + PosixToNative(HomeDir + '/rtl/agonover.asm"'));
+      EmitI('include "' + PosixToNative(HomeDir + '/rtl/agonover.asm"'))
+    else if UsesFileOverlays then
+    begin
+      EmitI('include "' + PosixToNative(HomeDir + '/rtl/fileovr.asm"'));
+      Emit('ovl_fcb', 'db 0,"' + OverlayFcbName + '"', 'FCB of overlay file');
+      EmitI('ds 24,0');
+    end;
   end;
 
   (* Overlays are known only now, and they may lower the end address. *)
@@ -9057,7 +9183,7 @@ const
      Execute has no shell on Windows. *)
   Quiet = {$ifdef windows} '' {$else} ' >' + NullDev {$endif};
 var
-  Addr, Args, RunFile, S: String;
+  Addr, Args, RunFile, S, OldDir: String;
 begin
   if Length(BinFile) <> 0 then
   begin
@@ -9070,18 +9196,26 @@ begin
 
       if Log <> '' then
       begin
+        Log := FAbsolute(Log);
         S := ChangeExt(Log, '.tny');
         StrToFile('printer file = "' + Log + '"', S);
         Args := Args + ' -f ''' + S + '''';
       end;
 
-      Args := Args + ' ''' + BinFile + '''';
+      Args := Args + ' ''' + NameOnly(BinFile) + '''';
       if StartParams <> '' then
         Args := Args + ' ' + StartParams;
+
+      (* tnylpo maps the current directory to drive A:, so run the program
+         from its own directory, where it finds its overlay files, too. *)
+      GetDir(0, OldDir);
+      ChDir(ParentDir(FAbsolute(BinFile)));
 
       if AltEditor then Write(#27'[40m');
       Execute(TnylpoCmd, Args);
       if AltEditor then Write(#27'[0m');
+
+      ChDir(OldDir);
 
       if (Log <> '') and not KeepInt then DeleteFile(S);
     end
@@ -9538,9 +9672,9 @@ const
   );
 
   (**
-   * Whether a certain test needs overlays on a Spectrum. The overlays test
-   * suite also uses them on the Agon (see below). On CP/M there are none,
-   * so overlays.pas runs as an ordinary program there.
+   * Whether a certain test needs overlays on a Spectrum. CP/M uses them for
+   * the same suites, which exercises the file overlays. The overlays test
+   * suite also uses them on the Agon (see below).
    *)
   NeedsOverlays: array[0..7] of Boolean = (
     True, False, True, False, False, False, True, True
@@ -9673,7 +9807,7 @@ begin
     begin
       SrcFile := FAbsolute('tests/' + TestSuites[I] + '.pas');
       Log := FAbsolute('tests/' + TestSuites[I]) + '.log';
-      Overlays := NeedsOverlays[I] and ((Binary in [btZX128, btZXN])
+      Overlays := NeedsOverlays[I] and (UsesFileOverlays or (Binary in [btZX128, btZXN])
         or ((TestSuites[I] = 'overlays') and (Binary = btAgon)));
       Format := FormatUsed[Binary];
       if (TestSuites[I] = 'errors') and (LoaderUsed[Binary] <> '') then
