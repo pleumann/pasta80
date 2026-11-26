@@ -166,7 +166,15 @@ __checkbreak:
 ; Exit: -
 ; Uses: *
 ;
-__init:         ld      sp, ($0006)
+__init:         ld      hl, ($0006)
+                ld      de, LIMIT
+                and     a
+                sbc     hl,de
+                jr      c,__memerr
+
+                ex      de,hl
+                ld      sp,hl
+
                 call    main
 
 ;
@@ -177,3 +185,9 @@ __init:         ld      sp, ($0006)
 ; Uses: *
 ;
 __done:         rst     0
+
+__memerr:       ld      hl,__memerr_message
+                call    __puts
+                jp      __done
+__memerr_message:
+                dp      "Not enough memory"

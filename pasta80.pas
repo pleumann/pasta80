@@ -720,6 +720,55 @@ type
    *)
   TTargetFormat = (tfBinary, tfPlus3Dos, tfTape, tfSnapshot, tfRunDir, tfMOSlet);
 
+  (**
+   * A range of valid addresses, both inclusive. Min = Max means the address
+   * is fixed and can't be changed.
+   *)
+  TAddrRange = record
+    Min, Max: Integer;
+  end;
+
+const
+  (**
+   * Default start addresses per platform.
+   *)
+  DefaultOrigins: array[TBinaryType] of Integer = (
+    $0100, $8000, $8000, $8000, $0000
+  );
+
+  (**
+   * Valid start addresses per platform.
+   *)
+  OriginRanges: array[TBinaryType] of TAddrRange = (
+    (Min: $0100; Max: $0100),
+    (Min: $6000; Max: $FFFF),
+    (Min: $6000; Max: $FFFF),
+    (Min: $6000; Max: $FFFF),
+    (Min: $0000; Max: $0000)
+  );
+
+  (**
+   * Default end addresses (inclusive, top of stack) per platform. On CP/M this
+   * is a conservative guess, so users may go above it. The program checks the
+   * actual TPA when it starts.
+   *)
+  DefaultLimits: array[TBinaryType] of Integer = (
+    $DFFF, $FFFF, $FFFF, $FFFF, $FFFF
+  );
+
+  (**
+   * Highest end addresses per platform when overlays are in use, since the
+   * overlay window sits at the top of memory.
+   *)
+  OverlayLimits: array[TBinaryType] of Integer = (
+    $FFFF, $FFFF, $BFFF, $DFFF, $DFFF
+  );
+
+  (**
+   * Lowest end address that can be set by the user.
+   *)
+  MinLimit = $0FFF;
+
 var
   (**
    * The type of binary we are generating.
@@ -731,9 +780,16 @@ var
    *)
   Format: TTargetFormat = tfBinary;
 
-  AddrOrigin: Integer = 256;
+  (**
+   * Custom origin of program, or -1 if no custom origin has been set.
+   *)
+  AddrOrigin: Integer = -1;
 
-  AddrLimit: Integer = 61440;
+  (**
+   * Custom end address of program (inclusive), or -1 if no custom end address
+   * has been set.
+   *)
+  AddrLimit: Integer = -1;
 
   StackSize: Integer = 4096;
 
@@ -747,12 +803,6 @@ var
    * --loader. Empty means the stock one from misc/ that fits the target.
    *)
   LoaderFile: String = '';
-
-  (**
-   * The start address of the code on the ZX targets, set by --start. Zero means
-   * the default of $8000.
-   *)
-  CustomOrigin: Integer = 0;
 
   (**
    * The command line arguments to be applied when starting the program,
@@ -1282,6 +1332,103 @@ const
   CurrentOverlay: Byte = 0;
   CurrentBank: Byte = 0;
   ToastrackBanks: array[0..9] of Byte = (0, 0, 1, 1, 3, 3, 4, 4, 6, 6);
+
+(**
+ * Returns the program's origin, which can either be the default address for
+ * the current target or a custom address set by the user.
+ *)
+function GetOrigin: Integer;
+begin
+  if AddrOrigin >= 0 then
+    Result := AddrOrigin
+  else
+    Result := DefaultOrigins[Binary];
+end;
+
+(**
+ * Returns the highest end address possible for the current combination of
+ * target, format and (optionally) overlays. Overlays are only known once the
+ * program has been parsed, and CurrentOverlay keeps its value until the next
+ * compile, so the IDE must not take them into account.
+ *)
+function GetMaxLimit(WithOverlays: Boolean): Integer;
+begin
+  Result := $FFFF;
+  if (Format = tfMOSlet) and (Result > $7FFF) then Result := $7FFF;
+  if WithOverlays and (CurrentOverlay <> 0) and (Result > OverlayLimits[Binary]) then
+    Result := OverlayLimits[Binary];
+end;
+
+(**
+ * Returns the program's end address (inclusive), which can either be the
+ * default address for the current target or a custom address set by the user.
+ *)
+function GetLimit: Integer;
+begin
+  if AddrLimit >= 0 then
+    Result := AddrLimit
+  else
+  begin
+    Result := DefaultLimits[Binary];
+    if Result > GetMaxLimit(True) then Result := GetMaxLimit(True);
+  end;
+end;
+
+(**
+ * Checks a pair of start and end addresses against what the current
+ * combination of target, format and (if already known) overlays allows. Either
+ * address may be -1, meaning the default. This is the single place that knows
+ * the rules. The command line, the IDE and the compiler itself all use it.
+ * Returns an error message, or an empty string if both addresses are fine.
+ *)
+function CheckRange(Start, Limit: Integer; WithOverlays: Boolean): String;
+var
+  R: TAddrRange;
+  Max: Integer;
+begin
+  Result := '';
+
+  Max := GetMaxLimit(WithOverlays);
+
+  if Start < 0 then Start := DefaultOrigins[Binary];
+  if Limit < 0 then
+  begin
+    Limit := DefaultLimits[Binary];
+    if Limit > Max then Limit := Max;
+  end;
+
+  R := OriginRanges[Binary];
+  if (Start < R.Min) or (Start > R.Max) then
+  begin
+    if R.Min = R.Max then
+      Result := 'Start address is fixed at $' + IntToHex(R.Min, 4) + ' for this target.'
+    else
+      Result := 'Start address must be between $' + IntToHex(R.Min, 4)
+        + ' and $' + IntToHex(R.Max, 4) + '.';
+  end
+  else if (Limit < MinLimit) or (Limit > Max) then
+  begin
+    Result := 'End address must be between $' + IntToHex(MinLimit, 4)
+      + ' and $' + IntToHex(Max, 4);
+    if Max < GetMaxLimit(False) then Result := Result + ' with overlays';
+    Result := Result + '.';
+  end
+  else if Start >= Limit then
+    Result := 'Start address must be below end address.';
+end;
+
+(**
+ * Checks the current start and end addresses and reports an error if they
+ * don't fit the target. Used as a safety net when compiling and, once the
+ * overlays are known, at the end of the program.
+ *)
+procedure CheckAddresses;
+var
+  S: String;
+begin
+  S := CheckRange(AddrOrigin, AddrLimit, True);
+  if S <> '' then Error(S);
+end;
 
 (**
  * Disposes a single symbol table entry and rewires Sym to its predecessor
@@ -3236,14 +3383,14 @@ begin
                 SetDefine('CPU_Z80', True);
                 SetDefine('SYS_ZX', True);
                 SetDefine('SYS_ZX48', True);
-                EmitI('device ZXSPECTRUM48, $' + IntToHex(AddrOrigin - 1, 4));
+                EmitI('device ZXSPECTRUM48, $' + IntToHex(GetOrigin - 1, 4));
               end;
 
     btZX128:  begin
                 SetDefine('CPU_Z80', True);
                 SetDefine('SYS_ZX', True);
                 SetDefine('SYS_ZX128', True);
-                EmitI('device ZXSPECTRUM128, $' + IntToHex(AddrOrigin - 1, 4));
+                EmitI('device ZXSPECTRUM128, $' + IntToHex(GetOrigin - 1, 4));
               end;
 
     btZXN:    begin
@@ -3263,7 +3410,7 @@ begin
   if UsePrinter then SetDefine('OPT_PRINTER', True);
   if Release then SetDefine('OPT_RELEASE', True);
 
-  EmitI('org $' + IntToHex(AddrOrigin, 4));
+  EmitI('org $' + IntToHex(GetOrigin, 4));
   Emit('TEXT', 'jp __init', '');
 
   if Binary in [btZX128, btZXN] then
@@ -3344,7 +3491,7 @@ begin
   EmitI('dw 0');           (* Initial free block: Next = nil *)
   EmitI('dw STACK-HEAP');  (* Initial free block: Size = STACK - HEAP *)
   Emit('TEXT_END', '= $', '');
-  Emit('STACK', '= $' + IntToHex(AddrLimit - StackSize, 4), '');
+  Emit('STACK', '= $' + IntToHex(GetLimit + 1 - StackSize, 4), '');
   EmitI('if HEAP + 32767 < STACK');
   Emit('STACK', '= HEAP + 32767', '');
   EmitI('endif');
@@ -3419,11 +3566,11 @@ begin
 
     Loader := LoaderPath;
 
-    if CustomOrigin <> 0 then
+    if AddrOrigin >= 0 then
     begin
       Loader := ChangeExt(AsmFile, '.ldr');
       if not CopyFile(LoaderPath, Loader)
-        or not PatchLoader(Loader, AddrOrigin - 1) then
+        or not PatchLoader(Loader, GetOrigin - 1) then
           Error('Cannot prepare loader');
     end;
 
@@ -3442,8 +3589,8 @@ begin
     {$i+}
 
     CopyFile(LoaderPath, BinFile + '/run.bas');
-    if (CustomOrigin <> 0)
-      and not PatchLoader(BinFile + '/run.bas', AddrOrigin - 1) then
+    if (AddrOrigin >= 0)
+      and not PatchLoader(BinFile + '/run.bas', GetOrigin - 1) then
         Error('Cannot prepare loader');
     EmitI('save3dos "' + BinFile + '/bin",TEXT,TEXT_END-TEXT,3,TEXT');
     WriteZXOverlays(BinFile + '/');
@@ -8574,14 +8721,13 @@ begin
     EmitI('include "' + PosixToNative(HomeDir + '/rtl/overlays.asm"'));
     if Binary = btAgon then
       EmitI('include "' + PosixToNative(HomeDir + '/rtl/agonover.asm"'));
-
-    if Binary = btZX128 then
-      AddrLimit := $c000
-    else
-      AddrLimit := $e000;
   end;
 
-  Emit('LIMIT', '= $' + IntToHex(AddrLimit, 4), '');
+  (* Overlays are known only now, and they may lower the end address. *)
+  CheckAddresses;
+
+  (* The RTL expects LIMIT to be exclusive, i.e. the initial stack pointer. *)
+  Emit('LIMIT', '= $' + IntToHex(GetLimit + 1, 4), '');
 end;
 
 (**
@@ -8667,27 +8813,13 @@ begin
   else if Format = tfSnapshot then
     BinFile := ChangeExt(SrcFile, '.sna');
 
-  if Binary = btCPM then
-    AddrOrigin := $0100
-  else if Binary = btAgon then
-    AddrOrigin := $0000
-  else if CustomOrigin <> 0 then
-    AddrOrigin := CustomOrigin
-  else
-    AddrOrigin := $8000;
-
-  if Binary = btCPM then
-    AddrLimit := $f000
-  else if (Binary = btAgon) and (Format = tfMOSlet) then
-    AddrLimit := $8000
-  else
-    AddrLimit := $10000;
-
   HasStoredState := True;
 
   try
     if FSize(SrcFile) = -1 then
       Error('File "' + PosixToNative(FRelative(SrcFile)) + '" not found');
+
+    CheckAddresses;
 
     Build := 2;
 
@@ -9028,7 +9160,8 @@ begin
         Exit;
       end;
 
-      if Log <> '' then Args := Args + ' --printer --textfile=''' + PosixToNative(Log) + '''';
+      (* The self test doesn't need real time, so let Fuse run faster. *)
+      if Log <> '' then Args := Args + ' --speed=1000 --printer --textfile=''' + PosixToNative(Log) + '''';
 
       Execute(FuseCmd, Args);
     end
@@ -9201,6 +9334,61 @@ begin
 end;
 
 (**
+ * Returns whether the start address is fixed for the current target.
+ *)
+function IsFixedOrigin: Boolean;
+begin
+  IsFixedOrigin := OriginRanges[Binary].Min = OriginRanges[Binary].Max;
+end;
+
+(**
+ * Asks for a custom start or end address. Empty input resets it to the
+ * default (-1). Anything that doesn't fit the target is silently ignored,
+ * leaving the old value unchanged. A fixed start address isn't even asked for.
+ *)
+procedure DoAddress(IsStart: Boolean);
+var
+  S: String;
+  I, Code: Integer;
+begin
+  if IsStart and IsFixedOrigin then Exit;
+
+  if IsStart then Write('Start') else Write('End');
+  Write(' address (empty = default): ');
+  ReadLn(S);
+
+  if S = '' then
+    I := -1
+  else
+  begin
+    Val(S, I, Code);
+    if (Code <> 0) or (I < $0000) or (I > $FFFF) then Exit;
+  end;
+
+  if IsStart then
+  begin
+    if CheckRange(I, AddrLimit, False) = '' then AddrOrigin := I;
+  end
+  else
+  begin
+    if CheckRange(AddrOrigin, I, False) = '' then AddrLimit := I;
+  end;
+end;
+
+(**
+ * Resets custom addresses to their defaults if they no longer fit after the
+ * target or format has been changed.
+ *)
+procedure FixAddresses;
+begin
+  if CheckRange(AddrOrigin, AddrLimit, False) <> '' then
+  begin
+    AddrOrigin := -1;
+    AddrLimit := -1;
+  end;
+end;
+
+(**
  * Implements the options menu of interactive mode, which is where the user can
  * select the target platform and change compiler switches.
  *)
@@ -9221,6 +9409,16 @@ begin
     WriteLn;
     WriteLn(TermStr('~Release build      : '), YesNoStr[Release]);
     WriteLn;
+    Write(TermStr('~Start address      : $'), IntToHex(GetOrigin, 4));
+    if IsFixedOrigin then
+      WriteLn(' (fixed)')
+    else if AddrOrigin < 0 then
+      WriteLn(' (default)')
+    else
+      WriteLn;
+    Write(TermStr('~End address        : $'), IntToHex(GetLimit, 4));
+    if AddrLimit < 0 then WriteLn(' (default)') else WriteLn;
+    WriteLn;
     WriteLn(TermStr('~Back'));
 
     C := GetKey;
@@ -9232,17 +9430,23 @@ begin
                Binary := Succ(Binary);
 
             if not SupportsFormat(Binary, Format) then Format := tfBinary;
+            FixAddresses;
           end;
 
-      'f': repeat
-             if Format = High(TTargetFormat) then
-               Format := Low(TTargetFormat)
-             else
-               Format := Succ(Format);
-            until SupportsFormat(Binary, Format);
+      'f': begin
+             repeat
+               if Format = High(TTargetFormat) then
+                 Format := Low(TTargetFormat)
+               else
+                 Format := Succ(Format);
+             until SupportsFormat(Binary, Format);
+             FixAddresses;
+           end;
       'p': Optimize := not Optimize;
       'd': SmartLink := not SmartLink;
       'r': Release := not Release;
+      's': DoAddress(True);
+      'e': DoAddress(False);
     end;
   until C = 'b';
 end;
@@ -9601,7 +9805,8 @@ begin
     WriteLn('  --mos[let]     generates Agon MOSlet');
     WriteLn;
     WriteLn('  --loader <fn>  uses <fn> as BASIC loader (ZX, .tap and .run)');
-    WriteLn('  --start <addr> sets start address (ZX, default $8000)');
+    WriteLn('  --start <addr> sets start address of program');
+    WriteLn('  --end <addr>   sets end address of program (= top of stack)');
     WriteLn;
     WriteLn('  --release      ignores assertions and breakpoints');
     WriteLn('  --keep[int]    keeps intermediate assembly files');
@@ -9676,12 +9881,19 @@ begin
     begin
       I := I + 1;
 
-      Val(ParamStr(I), CustomOrigin, Code);
-      if (ParamStr(I) = '') or (Code <> 0) then
+      (* Only the syntax is checked here. The range depends on the target and
+         is checked when compiling, see CheckAddresses. *)
+      Val(ParamStr(I), AddrOrigin, Code);
+      if (ParamStr(I) = '') or (Code <> 0) or (AddrOrigin < $0000) or (AddrOrigin > $FFFF) then
         Error('Missing or invalid address after --start');
+    end
+    else if SrcFile = '--end' then
+    begin
+      I := I + 1;
 
-      if (CustomOrigin < $6000) or (CustomOrigin > $FFFF) then
-        Error('Address after --start must be between $6000 and $FFFF');
+      Val(ParamStr(I), AddrLimit, Code);
+      if (ParamStr(I) = '') or (Code <> 0) or (AddrLimit < $0000) or (AddrLimit > $FFFF) then
+        Error('Missing or invalid address after --end');
     end
     else if SrcFile = '--ide' then
       Ide := True
@@ -9720,8 +9932,9 @@ begin
       Error('Loader must be a BASIC program with +3DOS header.');
   end;
 
-  if (CustomOrigin <> 0) and not (Binary in [btZX, btZX128, btZXN]) then
-    Error('Start address not supported by ' + BinaryStr[Binary] + '.');
+  (* Target and format are known only now, since options come in any order.
+     Overlays aren't known yet, they are checked again when compiling. *)
+  CheckAddresses;
 
   if Tests and (Binary = btZX) then
     Error('Tests too large for 48K Spectrum. Please use 128K instead.');

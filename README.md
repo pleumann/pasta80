@@ -158,7 +158,7 @@ Should you ever want to write your own BASIC loader (for either `--tape` or `--d
 
 #### Setting your own start address
 
-By default, programs on the Spectrum targets start at address $8000. If you need more space (for instance, on the 128K with overlays, where only $8000-$BFFF is resident), use `--start` to move the start address down to $6000 or anywhere above it. Keep in mind that code below $8000 lives in contended memory and runs a bit slower.
+By default, programs on the Spectrum targets start at address $8000. If you need more space (for instance, on the 128K with overlays, where only $8000-$BFFF is resident), use `--start` to move the start address down to $6000 or anywhere above it. Keep in mind that code below $8000 lives in contended memory and runs a bit slower. See [Memory model](#memory-model) for the other targets and for the end address.
 
 The address can be given in decimal or hex, e.g. `--start 24576`, `--start 0x6000` or `--start '$6000'` (the quotes keep the shell from expanding `$6000`).
 
@@ -193,6 +193,54 @@ $40000. MOSlets cannot exceed 32K size and are not allowed to use overlays.
 
 Note that MOS version 3 or newer is generally recommended, as some functions
 expect it. Some graphics primitives require VDP 2.16 or newer to work.
+
+### Memory model
+
+A compiled program occupies one contiguous block of memory: first the code
+(including static variables), then the heap, then the stack at the very top.
+The start address is where the code begins, the end address is the last byte
+used by the program, which is also where the stack starts growing downwards.
+Both can be set with `--start` and `--end` on the command line or under
+*Options* in the IDE. Both addresses are inclusive, so the highest possible end
+address is $FFFF.
+
+| Target       | Start address (default) | Start address (range) | End address (default) | End address (max)        |
+| ------------ | :---------------------: | :-------------------: | :-------------------: | :----------------------: |
+| CP/M         | $0100                   | fixed                 | $DFFF                 | $FFFF                    |
+| ZX 48K       | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF                    |
+| ZX 128K      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $BFFF w/ overlays |
+| ZX Next      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $DFFF w/ overlays |
+| Agon         | $0000                   | fixed                 | $FFFF                 | $FFFF, $DFFF w/ overlays |
+| Agon MOSlet  | $0000                   | fixed                 | $7FFF                 | $7FFF                    |
+
+When a program uses overlays, the default end address is lowered automatically
+(see [Overlays](#overlays)) depending on the platform. An explicit end address
+above the limit results in an error. The lowest end address you can set is
+$0FFF, and the start address must be below the end address. In practice, code,
+heap and stack have to fit between the two, otherwise you get a "Program too
+large" error.
+
+On the command line, addresses that don't fit the target are reported as errors
+right away. In the IDE, the start address shows "(fixed)" for targets where it
+can't be changed, values that don't fit are ignored, and custom addresses are
+reset to their defaults when switching to a target or format they don't fit.
+
+The stack gets the size set with `{$m <size>}` (4096 bytes by default), the
+heap gets what remains between code and stack. Since the heap is limited to
+32767 bytes, any space beyond that goes to the stack.
+
+On CP/M, the available memory (the TPA) depends on the machine. It ends where
+the BDOS begins, which is the address stored at $0006. The default end address
+of $DFFF is a conservative choice that works on typical 64K CP/M 2.2 systems.
+A program checks the TPA when it starts and stops with "Not enough memory" if
+it ends below the program's end address. If your system has a larger TPA (CP/M 3,
+or most emulators), you can raise the end address to get more heap and stack:
+
+```bash
+pasta80 --end '$EFFF' examples/hello.pas
+```
+
+As with `--start`, the address can be given in decimal or hex.
 
 ## Overlays
 
