@@ -175,6 +175,18 @@ const
   Yellow  = 3;
   White   = 7;
 {$else}
+{$ifdef sys_msx}
+(* TMS9918 palette, 0 would be transparent. *)
+const
+  Black   = 1;
+  Blue    = 5;
+  Red     = 8;
+  Magenta = 13;
+  Green   = 2;
+  Cyan    = 7;
+  Yellow  = 11;
+  White   = 15;
+{$else}
 const
   Black   = 0;
   Blue    = 1;
@@ -184,6 +196,7 @@ const
   Cyan    = 5;
   Yellow  = 6;
   White   = 7;
+{$endif}
 {$endif}
 
 

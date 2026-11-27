@@ -7,6 +7,7 @@
 PASTA/80 is a simple [Pascal](https://en.wikipedia.org/wiki/Pascal_(programming_language)) cross compiler targeting the [Z80](https://en.wikipedia.org/wiki/Zilog_Z80) microprocessor. It generates code for these classic and modern machines:
 
 * [CP/M](https://en.wikipedia.org/wiki/CP/M)
+* [MSX](https://en.wikipedia.org/wiki/MSX) with [MSX-DOS](https://en.wikipedia.org/wiki/MSX-DOS) 1 or 2
 * [ZX Spectrum 48K](https://en.wikipedia.org/wiki/Sinclair_ZX_Spectrum)
 * [ZX Spectrum 128K](https://en.wikipedia.org/wiki/ZX_Spectrum#ZX_Spectrum_128)
 * [ZX Spectrum Next](https://www.specnext.com)
@@ -29,7 +30,7 @@ The supported Pascal dialect is an almost exact clone of the original [Turbo Pas
 * The three kinds of disk files, that is untyped (`file`), typed (`file of`) and `Text`.
 * A dynamic heap of up to 32767 bytes with `GetMem`, `FreeMem`, `New` and `Dispose`.
 * Inline assembly (via opcodes, not via mnemonics, so [this page](https://clrhome.org/table/) might be handy).
-* Overlays (in memory on Spectrum 128K/Next and Agon, loaded from disk on CP/M, see below).
+* Overlays (in memory on Spectrum 128K/Next, Agon and MSX2, loaded from disk on CP/M and MSX1, see below).
 * Some compiler directives including a preprocessor (see below).
 
 The compiler also has some features that were borrowed from or inspired by later versions of Turbo Pascal:
@@ -112,6 +113,13 @@ tnylpo -soy,4,0 -t @ hello  # Color full-screen, wait when finished
 | :-------: | :----: |
 | ![Screenshot](docs/images/hello1.png) | ![Screenshot](docs/images/hello2.png) |
 
+
+### MSX target
+
+The MSX target is technically very close to the CP/M target. Use `--msx1` to compile for MSX-DOS version 1, which is binary-compatible to CP/M. The resulting `.com` files also run on MSX-DOS 2 and Nextor. Like on CP/M, overlays are loaded from files (see [Overlays](#overlays)).
+
+Use `--msx2` to compile for MSX-DOS 2 or Nextor. Without overlays, the result is the same as for `--msx1`. With overlays, the program loads all of them into RAM segments of the memory mapper when it starts, so switching between them is fast. This needs MSX-DOS 2 (or Nextor) and enough free RAM segments, otherwise the program stops with "MSX-DOS 2 required" or "Not enough memory".
+
 ### ZX Spectrum targets
 
 To generate binaries for the ZX Spectrum 48K, 128K and Next targets, use the `--48`, `--128` and `--next` parameters, respectively. The long forms `--zx48`, `--zx128` and `--zxnext` work as well.
@@ -158,7 +166,7 @@ Should you ever want to write your own BASIC loader (for either `--tape` or `--d
 
 #### Setting your own start address
 
-By default, programs on the Spectrum targets start at address $8000. If you need more space (for instance, on the 128K with overlays, where only $8000-$BFFF is resident), use `--start` to move the start address down to $6000 or anywhere above it. Keep in mind that code below $8000 lives in contended memory and runs a bit slower. See [Memory model](#memory-model) for the other targets and for the end address.
+By default, programs on the Spectrum targets start at address $8000. If you need more space (for instance, on the 128K with overlays, where only $8000-$BFFF is resident), use `--start` to move the start address down to $6000 or anywhere above it. Keep in mind that code below $8000 lives in contended memory and runs a bit slower. See [Memory map](#memory-map) for the other targets and for the end address.
 
 The address can be given in decimal or hex, e.g. `--start 24576`, `--start 0x6000` or `--start '$6000'` (the quotes keep the shell from expanding `$6000`).
 
@@ -194,59 +202,9 @@ $40000. MOSlets cannot exceed 32K size and are not allowed to use overlays.
 Note that MOS version 3 or newer is generally recommended, as some functions
 expect it. Some graphics primitives require VDP 2.16 or newer to work.
 
-### Memory model
-
-A compiled program occupies one contiguous block of memory: first the code
-(including static variables), then the heap, then the stack at the very top.
-The start address is where the code begins, the end address is the last byte
-used by the program, which is also where the stack starts growing downwards.
-Both can be set with `--start` and `--end` on the command line or under
-*Options* in the IDE. Both addresses are inclusive, so the highest possible end
-address is $FFFF.
-
-| Target       | Start address (default) | Start address (range) | End address (default) | End address (max)        |
-| ------------ | :---------------------: | :-------------------: | :-------------------: | :----------------------: |
-| CP/M         | $0100                   | fixed                 | $DFFF                 | $FFFF                    |
-| ZX 48K       | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF                    |
-| ZX 128K      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $BFFF w/ overlays |
-| ZX Next      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $DFFF w/ overlays |
-| Agon         | $0000                   | fixed                 | $FFFF                 | $FFFF, $DFFF w/ overlays |
-| Agon MOSlet  | $0000                   | fixed                 | $7FFF                 | $7FFF                    |
-
-When a program uses overlays, the default end address is lowered automatically
-(see [Overlays](#overlays)) depending on the platform. An explicit end address
-above the limit results in an error. On CP/M, the end address stays where it
-is, but the 8K overlay window takes the top of the memory, and the stack starts
-below it. The lowest end address you can set is
-$0FFF, and the start address must be below the end address. In practice, code,
-heap and stack have to fit between the two, otherwise you get a "Program too
-large" error.
-
-On the command line, addresses that don't fit the target are reported as errors
-right away. In the IDE, the start address shows "(fixed)" for targets where it
-can't be changed, values that don't fit are ignored, and custom addresses are
-reset to their defaults when switching to a target or format they don't fit.
-
-The stack gets the size set with `{$m <size>}` (4096 bytes by default), the
-heap gets what remains between code and stack. Since the heap is limited to
-32767 bytes, any space beyond that goes to the stack.
-
-On CP/M, the available memory (the TPA) depends on the machine. It ends where
-the BDOS begins, which is the address stored at $0006. The default end address
-of $DFFF is a conservative choice that works on typical 64K CP/M 2.2 systems.
-A program checks the TPA when it starts and stops with "Not enough memory" if
-it ends below the program's end address. If your system has a larger TPA (CP/M 3,
-or most emulators), you can raise the end address to get more heap and stack:
-
-```bash
-pasta80 --end '$EFFF' examples/hello.pas
-```
-
-As with `--start`, the address can be given in decimal or hex.
-
 ## Overlays
 
-The CP/M, ZX Spectrum 128K, ZX Spectrum Next, and Agon targets support
+The CP/M, MSX, ZX Spectrum 128K, ZX Spectrum Next, and Agon targets support
 overlays. This means you can have larger programs than would normally fit into
 the 64K address space of a Z80 machine. The rules are the same as for Turbo Pascal 3.0:
 
@@ -291,13 +249,16 @@ additional RAM, the overlays live there. Otherwise they are loaded from disk.
 - For the Agon, a single, sparse overlay file is generated and loaded to
   physical address $50000. Overlays are copied to the physical address range
   $4E000-$4FFFF as needed (the upper 8K of the 64K area for non-ADL programs).
-- For CP/M, each overlay goes into a file of its own, with the name of the
+- For CP/M and MSX, each overlay goes into a file of its own, with the name of the
   program and the extensions `.o00` to `.o99` (much like Turbo Pascal 3.0,
   which used `.000` and so on). The files have to be on the current drive when
   the program runs. The uppermost 8K below the end address are the overlay
   window, and an overlay is loaded into it from disk whenever a far call needs
   it. Since that takes a while, overlays on CP/M work best for code that is
-  called rarely or runs for a long time once called.
+  called rarely or runs for a long time once called. On the MSX2, all
+  overlays are loaded into RAM segments of the memory mapper when the program
+  starts (two overlays per 16K segment), and the segments are switched into
+  the window at $8000-$BFFF as needed.
 
 For the ZX targets, ideally combine overlays with the `--tape` parameter, as the tape loaders for 128K
 and Next are fully overlay-aware.
@@ -319,23 +280,92 @@ Overlay  4:  6392 bytes ($C000-$D8F7) in bank  3
 Overlay  5:  6527 bytes ($E000-$F97E) in bank  3
 ```
 
-Overlays are enabled by default and activate automatically when the first `overlay` procedure or function is encountered (assuming the target platform supports them). They are ignored for target platforms that do not support them (currently Spectrum 48K and Agon MOSlets). To disable overlays explicitly for any platform, use the `--no-ovr` command line parameter.
-
-Overlays reduce the resident memory available for code, heap and stack: it ends at $BFFF on the 128K and at $DFFF on the Next and Agon, instead of $FFFF. On CP/M, it ends 8K below the end address ($BFFF by default). If a program needs a lot of heap and its code fits into resident memory anyway, `--no-ovr` may be the better choice. Programs that don't use `overlay` at all are not affected.
+Overlays are enabled by default and activate automatically when the first `overlay` procedure or function is encountered (assuming the target platform supports them). They are ignored for target platforms that do not support them (currently Spectrum 48K and Agon MOSlets). To disable overlays explicitly for any platform, use the `--no-ovr` command line parameter. Where the overlay window lies and how it affects the memory available to a program is described under [Memory map](#memory-map).
 
 **Caution**: Overlays somewhat break the safety of the Pascal language. Be
 careful when using pointers or `var` parameters for passing data between
 overlays. The memory you refer to may have just been paged out! It might make
 sense to compile your overlays with `{$a-}`, so that all local variables are
 stored on the stack (which is always visible). This is also a good idea for
-the Agon and CP/M targets when having overlays that call into each other. Otherwise
+the Agon, CP/M and MSX1 targets when having overlays that call into each other. Otherwise
 the values of local variables get reset when overlays are switched, which
 can lead to weird effects.
+
+## Memory map
+
+A compiled program occupies one contiguous block of memory: first the code
+(including static variables), then the heap, then the stack at the very top.
+The start address is where the code begins, the end address is the last byte
+used by the program, which is also where the stack starts growing downwards.
+Both can be set with `--start` and `--end` on the command line or under
+*Options* in the IDE. Both addresses are inclusive, so the highest possible end
+address is $FFFF.
+
+| Target       | Start address (default) | Start address (range) | End address (default) | End address (max)        | Overlay window      |
+| ------------ | :---------------------: | :-------------------: | :-------------------: | :----------------------: | :-----------------: |
+| CP/M         | $0100                   | fixed                 | $DFFF                 | $FFFF                    | 8K below end address |
+| ZX 48K       | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF                    | -                   |
+| ZX 128K      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $BFFF w/ overlays | $C000-$FFFF         |
+| ZX Next      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $DFFF w/ overlays | $E000-$FFFF         |
+| Agon         | $0000                   | fixed                 | $FFFF                 | $FFFF, $DFFF w/ overlays | $E000-$FFFF         |
+| Agon MOSlet  | $0000                   | fixed                 | $7FFF                 | $7FFF                    | -                   |
+| MSX1         | $0100                   | fixed                 | $CFFF                 | $FFFF                    | 8K below end address |
+| MSX2         | $0100                   | fixed                 | $CFFF                 | $FFFF                    | $8000-$BFFF         |
+
+The overlay window only exists when a program actually uses overlays, and it
+reduces the memory available for code, heap and stack:
+
+- On the 128K, Next and Agon, the window sits at the top of the memory. The
+  default end address is lowered to just below it automatically, and an
+  explicit end address above that results in an error.
+- On CP/M and MSX1, the end address stays where it is, but the window takes the
+  8K below it, and the stack starts below the window ($BFFF and $AFFF by
+  default).
+- On the MSX2, the window sits in the middle of the memory, since MSX-DOS
+  occupies the top. The code has to end below $8000, and the stack goes
+  between $C000 and the end address. The heap gets what's left on both sides
+  of the window (it's split into two parts). With the default end address of
+  $CFFF, the space above the window is just enough for the default stack, so
+  raising it with `--end` may be a good idea (the TPA of Nextor ends at
+  $D905).
+
+If a program needs a lot of heap and its code fits into resident memory
+anyway, `--no-ovr` may be the better choice.
+
+The lowest end address you can set is $0FFF, and the start address must be
+below the end address. In practice, code, heap and stack have to fit between
+the two, otherwise you get a "Program too large" error.
+
+On the command line, addresses that don't fit the target are reported as errors
+right away. In the IDE, the start address shows "(fixed)" for targets where it
+can't be changed, values that don't fit are ignored, and custom addresses are
+reset to their defaults when switching to a target or format they don't fit.
+
+The stack gets the size set with `{$m <size>}` (4096 bytes by default), the
+heap gets what remains between code and stack. Since the heap is limited to
+32767 bytes, any space beyond that goes to the stack.
+
+On CP/M, the available memory (the TPA) depends on the machine. It ends where
+the BDOS begins, which is the address stored at $0006. The default end address
+of $DFFF is a conservative choice that works on typical 64K CP/M 2.2 systems.
+A program checks the TPA when it starts and stops with "Not enough memory" if
+it ends below the program's end address. If your system has a larger TPA (CP/M 3,
+or most emulators), you can raise the end address to get more heap and stack:
+
+```bash
+pasta80 --end '$EFFF' examples/hello.pas
+```
+
+The same applies to MSX-DOS, where the TPA ends lower, depending on the DOS
+version and the disk interfaces. The default end address there is $CFFF.
+
+As with `--start`, the address can be given in decimal or hex.
 
 ## Debugging and assertions
 
 The compiler is able to generate breakpoints for Fuse (ZX Spectrum 48K/128K),
-CSpect (ZX Spectrum Next), and the Fab Agon Emulator (Agon, obviously). To place
+CSpect (ZX Spectrum Next), the Fab Agon Emulator (Agon, obviously), and openMSX
+(MSX). To place
 such a breakpoint, simply put a `Debug` statement into your source code. The
 statement accepts an optional `Boolean` parameter for making the breakpoint
 conditional.
@@ -360,7 +390,11 @@ can add to your Fuse command line. The file content is multiline, so it's a bit
 tricky, but not impossible, to insert this on the command line. The IDE (see
 below) handles all this for you conveniently. For Spectrum Next and Agon, the
 compiler inserts special Z80 opcodes that will trigger the debuggers in CSpect
-and the Fab Agon Emulator, respectively.
+and the Fab Agon Emulator, respectively. For MSX, the compiler inserts writes to
+the otherwise unused I/O ports $2F (unconditional breakpoints) and $2D
+(conditional ones). The IDE starts openMSX with watchpoints on these ports, so
+the emulation stops there. Use the openMSX debugger or console to inspect the
+machine and continue (`debug cont`).
 
 Assertions check a given condition and display an error message when the
 condition is violated (i.e. does not evaluate to `True`). In contrast to other
@@ -425,7 +459,9 @@ Some symbols are predefined to reflect the compiler itself, the current target p
 | `CPU_Z80N`| For targets that use a Z80N processor |
 | `CPU_EZ80`| For targets that use an eZ80 processor |
 | `SYS_AGON`| For the Agon Light/Console8 target |
-| `SYS_CPM` | For the CP/M target |
+| `SYS_CPM` | For the CP/M and MSX targets (MSX-DOS is CP/M-compatible) |
+| `SYS_MSX` | For all MSX targets |
+| `SYS_MSX2` | For the MSX2 target |
 | `SYS_ZX` | For all ZX Spectrum targets |
 | `SYS_ZX48` | For the ZX Spectrum 48K target |
 | `SYS_ZX128`| For the ZX Spectrum 128K target |
@@ -464,12 +500,13 @@ Note this makes your programs both larger and slower, so it's not recommended un
 
 There is a folder containing [examples](examples/README.md) and a folder containing [tests](tests/README.md) for the compiler. The main test suite `core.pas` needs to be compiled with optimizations because of its size. Otherwise it won't fit into 64K. The Spectrum 128K and Next targets can (only) handle it using overlays, the Spectrum 48K target can't. Both the examples and the tests should give you a pretty good overview of what the compiler can do.
 
-If you want to see the full output of the tests on the console instead of inside an emulator, compile them with `--printer`, which redirects everything from the screen to the printer (LST device on CP/M, "P" channel on Spectrum, and VDU 1 on Agon). Most emulators have a means of showing the printer output on the console or writing it to a file. This also works for your own programs.
+If you want to see the full output of the tests on the console instead of inside an emulator, compile them with `--printer`, which redirects everything from the screen to the printer (LST device on CP/M and MSX, "P" channel on Spectrum, and VDU 1 on Agon). Most emulators have a means of showing the printer output on the console or writing it to a file. This also works for your own programs.
 
 The compiler is using that mechanism in its self-testing. To run the full test suite and generate a comprehensive report, start PASTA/80 with the parameter `--selftest` and (optionally) a target platform parameter:
 
 ```bash
 pasta80 --selftest           # Runs all tests for CP/M
+pasta80 --selftest --msx2    # Runs all tests for MSX2
 pasta80 --selftest --agon    # Runs all tests for Agon
 pasta80 --selftest --128     # Runs all tests for the Spectrum 128K
 pasta80 --selftest --next    # Runs all tests for the Spectrum Next
@@ -479,6 +516,7 @@ This requires the emulators to support capturing printer output, which is not ye
 
 * **Fab Agon Emulator** needs the `--printer-file` option, which is available since version 1.2.6.
 * **CSpect** needs the printer plugin, which ships with version 3.4.0.0 (currently a beta for Patreon supporters). For older versions, copy `misc/Printer.dll` into CSpect's folder (next to CSpect.exe).
+* **openMSX** has a printer logger built in. For the MSX2 overlays, the emulated machine needs enough free RAM segments, which a memory mapper extension like `-ext ram512k` (in `msxargs`) provides.
 * For **Fuse**, version 1.10.1 or newer is recommended to have all features working flawlessly on all platforms. Older releases have some issues on macOS and Windows. For Linux, version 1.9.x is fine.
 
 Assuming everything works correctly you should see a report like the following in the end:
@@ -531,6 +569,10 @@ The following external tools are supported for running compiled programs on the 
   * If you're on macOS or Linux, you also need `mono` because CSpect is a .NET application.
   * Even if you have all tools in your path, you probably need to configure at least the image location (`image`) in `.pasta80.cfg`.
   * PASTA/80 will write files to a folder `pasta80.tmp` and create a custom `autoexec.bas` to manage the automatic start (backing up and restoring your original file, if needed).
+* [openMSX](https://openmsx.org) for MSX programs.
+  * You need a machine with MSX-DOS 2 or [Nextor](https://github.com/Konamiman/Nextor), since PASTA/80 uses a subdirectory, and openMSX needs the system ROMs of that machine. The Philips NMS 8245 with a Nextor cartridge works well, plus a memory mapper extension for MSX2 programs with overlays.
+  * Configure the directory that openMSX uses as disk A: (`msxdisk`) and the machine, cartridge and extensions (`msxargs`) in `.pasta80.cfg`. Keep the directory small, since openMSX turns it into a 720K disk.
+  * PASTA/80 will write files to a folder `PASTA80.TMP` and create a custom `AUTOEXEC.BAT` to manage the automatic start (backing up and restoring your original file, if needed).
 * [Fab Agon Emulator](https://github.com/tomm/fab-agon-emulator) for Agon Light/Console8 programs.
   * Please note that in this case you need to configure the emulator location (`fabagon`) in `.pasta80.cfg`, and it needs to point to the *directory, not the binary*.
   * PASTA/80 will write files to a folder `pasta80.tmp` and create a custom `autoexec.txt` to manage the automatic start (backing up and restoring your original file, if needed).

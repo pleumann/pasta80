@@ -711,9 +711,9 @@ end;
 
 type
   (**
-   * The three platforms we currently support.
+   * The platforms we currently support.
    *)
-  TBinaryType = (btCPM, btZX, btZX128, btZXN, btAgon);
+  TBinaryType = (btCPM, btZX, btZX128, btZXN, btAgon, btMSX1, btMSX2);
 
   (**
    * The possible output formats.
@@ -733,7 +733,7 @@ const
    * Default start addresses per platform.
    *)
   DefaultOrigins: array[TBinaryType] of Integer = (
-    $0100, $8000, $8000, $8000, $0000
+    $0100, $8000, $8000, $8000, $0000, $0100, $0100
   );
 
   (**
@@ -744,16 +744,19 @@ const
     (Min: $6000; Max: $FFFF),
     (Min: $6000; Max: $FFFF),
     (Min: $6000; Max: $FFFF),
-    (Min: $0000; Max: $0000)
+    (Min: $0000; Max: $0000),
+    (Min: $0100; Max: $0100),
+    (Min: $0100; Max: $0100)
   );
 
   (**
-   * Default end addresses (inclusive, top of stack) per platform. On CP/M this
-   * is a conservative guess, so users may go above it. The program checks the
-   * actual TPA when it starts.
+   * Default end addresses (inclusive, top of stack) per platform. On CP/M and
+   * MSX this is a conservative guess, so users may go above it. The program
+   * checks the actual TPA when it starts. The MSX-DOS TPA ends lower than
+   * CP/M's, depending on DOS version and disk interfaces.
    *)
   DefaultLimits: array[TBinaryType] of Integer = (
-    $DFFF, $FFFF, $FFFF, $FFFF, $FFFF
+    $DFFF, $FFFF, $FFFF, $FFFF, $FFFF, $CFFF, $CFFF
   );
 
   (**
@@ -761,7 +764,7 @@ const
    * overlay window sits at the top of memory.
    *)
   OverlayLimits: array[TBinaryType] of Integer = (
-    $FFFF, $FFFF, $BFFF, $DFFF, $DFFF
+    $FFFF, $FFFF, $BFFF, $DFFF, $DFFF, $FFFF, $FFFF
   );
 
   (**
@@ -814,6 +817,7 @@ var
 var
   HomeDir, SjAsmCmd, NanoCmd, CodeCmd, TnylpoCmd, FuseCmd: String;
   MonkeyCmd, CSpectCmd, ImagePath, FabAgonDir: String;
+  OpenMsxCmd, MsxDisk, MsxArgs: String;
   AltEditor: Boolean;
 
 var
@@ -840,6 +844,9 @@ begin
   MonkeyCmd := 'hdfmonkey';
   CSpectCmd := {$ifndef windows} 'CSpect.exe' {$else} 'CSpect' {$endif};
   ImagePath := 'tbblue.img';
+  OpenMsxCmd := {$ifdef darwin} 'openMSX.app' {$else} 'openmsx' {$endif};
+  MsxDisk   := 'nextor';
+  MsxArgs   := '';
 
   {$I-}
   Assign(T, UserDir + '/.pasta80.cfg');
@@ -855,7 +862,7 @@ begin
         if P <> 0 then
         begin
           Key := LowerStr(TrimStr(Copy(S, 1, P - 1)));
-          Value := NativeToPosix(TrimStr(Copy(S, P + 1, 255)));
+          Value := NativeToPosix(TrimStr(Copy(S, P + 1, Length(S))));
 
           if StartsWith(Value, '~') then
             Value := UserDir + Copy(Value, 2, 255);
@@ -880,6 +887,21 @@ begin
             ImagePath := Value
           else if (Key = 'agon') or (Key = 'fabagon') then
             FabAgonDir := Value
+          else if Key = 'openmsx' then
+            OpenMsxCmd := Value
+          else if Key = 'msxdisk' then
+            MsxDisk := Value
+          else if Key = 'msxargs' then
+          begin
+            (* Arguments can contain more paths, so expand those, too. *)
+            P := Pos(' ~/', Value);
+            while P <> 0 do
+            begin
+              Value := Copy(Value, 1, P) + UserDir + Copy(Value, P + 2, Length(Value));
+              P := Pos(' ~/', Value);
+            end;
+            MsxArgs := Value;
+          end
           else
           begin
             WriteLn('Invalid config key: ' + Key);
@@ -910,6 +932,7 @@ const
   Cmd = {$ifdef windows} 'where' {$else} 'which' {$endif};
   {$ifdef darwin}
   Fuse = '/Applications/Fuse.app/Contents/MacOS/Fuse';
+  OpenMsx = '/Applications/openMSX.app/Contents/MacOS/openmsx';
   {$endif}
 begin
   if Pos('/', Src) <> 0 then
@@ -938,6 +961,18 @@ begin
       Dst := Src;
       CheckPath := False;
     end
+  end
+  else if Src = 'openMSX.app' then
+  begin
+    Dst := OpenMsx;
+    if FSize(Dst) = -1 then Dst := GetUserDir + OpenMsx;
+    if FSize(Dst) <> -1 then
+      CheckPath := True
+    else
+    begin
+      Dst := Src;
+      CheckPath := False;
+    end;
   end
   {$endif}
   else
@@ -986,6 +1021,8 @@ begin
   Writeln('CSpect   : ', S);
   WriteCheck(CheckPath(FabAgonDir + '/fab-agon-emulator', S));
   Writeln('Fab Agon : ', ParentDir(S));
+  WriteCheck(CheckPath(OpenMsxCmd, S));
+  Writeln('OpenMSX  : ', S);
   WriteLn;
   WriteLn('--- SpecNext ---');
   WriteLn;
@@ -997,6 +1034,13 @@ begin
   WriteCheck(CheckPath('mono', S));
   Writeln('Mono     : ', S);
   {$endif}
+  WriteLn;
+  WriteLn('--- MSX ---');
+  WriteLn;
+  WriteCheck(FSize(MsxDisk + '/COMMAND2.COM') <> -1);
+  Writeln('Disk dir : ', MsxDisk);
+  WriteCheck(MsxArgs <> '');
+  Writeln('Arguments: ', MsxArgs);
   WriteLn;
 end;
 
@@ -1340,7 +1384,18 @@ const
  *)
 function UsesFileOverlays: Boolean;
 begin
-  UsesFileOverlays := Binary = btCPM;
+  UsesFileOverlays := Binary in [btCPM, btMSX1, btMSX2];
+end;
+
+(**
+ * Returns whether the current target loads an overlay from its file each time
+ * it is needed (CP/M, MSX1), into a window just below the end address. On the
+ * MSX2, all overlays are loaded into RAM segments once, at startup, and
+ * switching between them is just a matter of mapping (see rtl/mapovr.asm).
+ *)
+function LoadsOverlaysOnCall: Boolean;
+begin
+  LoadsOverlaysOnCall := Binary in [btCPM, btMSX1];
 end;
 
 (**
@@ -1959,7 +2014,7 @@ begin
   SuccFunc := RegisterMagic(scFunc, 'Succ');
   RandomFunc := RegisterMagic(scFunc, 'Random');
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btMSX1, btMSX2] then
   begin
     BDosFunc := RegisterMagic(scFunc, 'Bdos');
     BDosHLFunc := RegisterMagic(scFunc, 'BdosHL');
@@ -3389,6 +3444,16 @@ begin
                 EmitI('device NOSLOT64K');
               end;
 
+    (* MSX-DOS is CP/M compatible, so SYS_CPM holds there, too. *)
+    btMSX1,
+    btMSX2:    begin
+                SetDefine('CPU_Z80', True);
+                SetDefine('SYS_CPM', True);
+                SetDefine('SYS_MSX', True);
+                if Binary = btMSX2 then SetDefine('SYS_MSX2', True);
+                EmitI('device NOSLOT64K');
+              end;
+
     btZX:    begin
                 SetDefine('CPU_Z80', True);
                 SetDefine('SYS_ZX', True);
@@ -3453,6 +3518,7 @@ var
   BinFile2, Loader: String;
   I: Integer;
   OvrKind: String;
+  MapperOvr: Boolean;
 
   (**
    * Helper that emits the instructions necessary for writing the ZX overlays
@@ -3498,25 +3564,54 @@ begin
   if (Binary = btAgon) and (CurrentOverlay <> 0) then
     Emit('ovl_name', 'db "' + ChangeExt(NameOnly(BinFile), '.ovr') + '",0', '');
 
-  Emit('HEAP', '= $', '');
-  EmitI('dw 0');           (* Initial free block: Next = nil *)
-  EmitI('dw STACK-HEAP');  (* Initial free block: Size = STACK - HEAP *)
-  Emit('TEXT_END', '= $', '');
+  (* On the MSX2, the overlay window occupies $8000-$BFFF, so the resident
+   * code must end below it, and the stack lives above it. The heap consists
+   * of two free blocks then, one between code and window (in the file, like
+   * the single block elsewhere), and one between window and stack (set up at
+   * runtime, see main). Together they are limited to 32767 bytes, like the
+   * single block, which is done by shortening the lower one. *)
+  MapperOvr := (Binary = btMSX2) and (CurrentOverlay <> 0);
 
-  (* File overlays share an 8K window at the top, and the stack starts below
-   * it. Otherwise the stack starts right at the end address. *)
-  if UsesFileOverlays and (CurrentOverlay <> 0) then
+  if MapperOvr then
   begin
-    Emit('OVR_WINDOW', 'equ LIMIT-$2000', '');
-    Emit('STACK_TOP', 'equ OVR_WINDOW', '');
+    Emit('STACK_TOP', 'equ LIMIT', '');
+    Emit('STACK', '= STACK_TOP-' + IntToStr(StackSize), '');
+    Emit('HEAP_HIGH', '= STACK-$C000', '');
+    Emit('HEAP', '= $', '');
+    Emit('HEAP_LOW', '= $8000-HEAP', '');
+    EmitI('if HEAP_LOW + HEAP_HIGH > 32767');
+    Emit('HEAP_LOW', '= 32767-HEAP_HIGH', '');
+    EmitI('endif');
+    EmitI('if HEAP_HIGH >= 4');
+    EmitI('dw $C000');       (* Lower free block: Next = upper block *)
+    EmitI('else');
+    EmitI('dw 0');           (* Lower free block: Next = nil *)
+    EmitI('endif');
+    EmitI('dw HEAP_LOW');    (* Lower free block: Size *)
+    Emit('TEXT_END', '= $', '');
   end
   else
-    Emit('STACK_TOP', 'equ LIMIT', '');
+  begin
+    Emit('HEAP', '= $', '');
+    EmitI('dw 0');           (* Initial free block: Next = nil *)
+    EmitI('dw STACK-HEAP');  (* Initial free block: Size = STACK - HEAP *)
+    Emit('TEXT_END', '= $', '');
 
-  Emit('STACK', '= STACK_TOP-' + IntToStr(StackSize), '');
-  EmitI('if HEAP + 32767 < STACK');
-  Emit('STACK', '= HEAP + 32767', '');
-  EmitI('endif');
+    (* File overlays share an 8K window at the top, and the stack starts
+     * below it. Otherwise the stack starts right at the end address. *)
+    if LoadsOverlaysOnCall and (CurrentOverlay <> 0) then
+    begin
+      Emit('OVR_WINDOW', 'equ LIMIT-$2000', '');
+      Emit('STACK_TOP', 'equ OVR_WINDOW', '');
+    end
+    else
+      Emit('STACK_TOP', 'equ LIMIT', '');
+
+    Emit('STACK', '= STACK_TOP-' + IntToStr(StackSize), '');
+    EmitI('if HEAP + 32767 < STACK');
+    Emit('STACK', '= HEAP + 32767', '');
+    EmitI('endif');
+  end;
 
   EmitC('');
   EmitC('end');
@@ -3535,8 +3630,17 @@ begin
     for I := 0 to CurrentOverlay - 1 do
       EmitI('ProgEnd = math.max(ProgEnd, sj.calc("OLD_ORG_' + IntToStr(I) + '"))');
 
-  EmitI('SegInfo("Program",sj.calc("TEXT"),ProgEnd,sj.calc("STACK-TEXT"), "")');
-  EmitI('SegInfo("Heap",sj.calc("HEAP"),sj.calc("STACK"), 32767, "")');
+  if MapperOvr then
+    EmitI('SegInfo("Program",sj.calc("TEXT"),ProgEnd,sj.calc("$8000-TEXT"), "")')
+  else
+    EmitI('SegInfo("Program",sj.calc("TEXT"),ProgEnd,sj.calc("STACK-TEXT"), "")');
+  if MapperOvr then
+  begin
+    EmitI('SegInfo("Heap",sj.calc("HEAP"),sj.calc("HEAP+HEAP_LOW"), 32767, "")');
+    EmitI('if sj.calc("HEAP_HIGH") >= 4 then SegInfo("Heap",0xC000,sj.calc("STACK"), 32767, "") end');
+  end
+  else
+    EmitI('SegInfo("Heap",sj.calc("HEAP"),sj.calc("STACK"), 32767, "")');
   EmitI('SegInfo("Stack",sj.calc("STACK"),sj.calc("STACK_TOP"),65535, "")');
 
   if CurrentOverlay <> 0 then
@@ -3557,7 +3661,13 @@ begin
       EmitI('OvrInfo("' + IntToStr(I) + '","' + OvrKind + '")');
   end;
 
-  EmitI('if ProgEnd>sj.calc("STACK") then print() error("\nProgram too large.") end');
+  if MapperOvr then
+  begin
+    EmitI('if sj.calc("TEXT_END")>0x8000 then print() error("\nProgram too large.") end');
+    EmitI('if sj.calc("STACK")<0xC000 then print() error("\nEnd address too low for overlays.") end');
+  end
+  else
+    EmitI('if ProgEnd>sj.calc("STACK") then print() error("\nProgram too large.") end');
   EmitI('if sj.calc("__ERRORS__") ~= 0 then sj.exit() end');
 
   EmitI('ENDLUA');
@@ -3576,7 +3686,7 @@ begin
     EmitI('db ' + IntToStr(CurrentOverlay));
   end;
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btMSX1, btMSX2] then
   begin
     (* The overlays have already been saved, see ParseFileOverlay. *)
     EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100');
@@ -3814,6 +3924,17 @@ begin
         EmitI('call overload');
         EmitI('ld a,8');
         EmitI('call banksel');
+      end
+      else if Binary = btMSX2 then
+      begin
+        (* The upper free block of the heap, see EmitFooter. *)
+        EmitI('if HEAP_HIGH >= 4');
+        EmitI('ld hl,0');
+        EmitI('ld ($C000),hl');
+        EmitI('ld hl,HEAP_HIGH');
+        EmitI('ld ($C002),hl');
+        EmitI('endif');
+        EmitI('call ovlinit');
       end
       else if UsesFileOverlays then
       begin
@@ -5440,6 +5561,12 @@ begin
       begin
         EmitI('pop hl');
         EmitI('.setbp "z80:hl!=0"');
+      end
+      else if Binary in [btMSX1, btMSX2] then
+      begin
+        (* openMSX watches port $2D and checks the condition in L. *)
+        EmitI('pop hl');
+        EmitI('out ($2d),a');
       end;
 
       Expect(toRParen); NextToken;
@@ -5453,7 +5580,9 @@ begin
       else if Binary in [btZX, btZX128] then
       begin
         EmitI('.setbp');
-      end;
+      end
+      else if Binary in [btMSX1, btMSX2] then
+        EmitI('out ($2f),a');  (* openMSX watches port $2F. *)
     end;
 
     if Release then UnmuteEmitter;
@@ -8339,7 +8468,9 @@ function SupportsOverlays(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
     btAgon,
-    btCPM:    SupportsOverlays := Format = tfBinary;
+    btCPM,
+    btMSX1,
+    btMSX2:    SupportsOverlays := Format = tfBinary;
     btZX:     SupportsOverlays := False;
     btZX128,
     btZXN:    SupportsOverlays := True;
@@ -8542,6 +8673,10 @@ end;
  * code continues where it left off. The window is never used by resident code
  * (unless the program is too large anyway), and the overlay can't exceed the
  * window, so this never writes outside the 64K of the assembler's memory.
+ *
+ * On the MSX2, the overlays are loaded into 16K RAM segments at startup, two
+ * per segment, like the "toastrack" on the 128K. The segments are mapped into
+ * page 2, so even overlays run at $8000, odd ones at $A000.
  *)
 procedure ParseFileOverlay(Sym: PSymbol);
 var
@@ -8556,7 +8691,12 @@ begin
   T := Copy('0', Length(S), 1) + S;
 
   Emit('OLD_ORG_' + S, 'equ $', '');
-  EmitI('org OVR_WINDOW');
+  if LoadsOverlaysOnCall then
+    EmitI('org OVR_WINDOW')
+  else if Odd(CurrentOverlay) then
+    EmitI('org $A000')
+  else
+    EmitI('org $8000');
   Emit('OVR_' + S + '_START', 'equ $', '');
   Emit('OVR_' + S + '_PAGE', 'equ ' + S, '');
 
@@ -8789,6 +8929,8 @@ begin
     OpenInput(HomeDir + '/rtl/zx128.pas')
   else if Binary = btAgon then
     OpenInput(HomeDir + '/rtl/agon.pas')
+  else if Binary in [btMSX1, btMSX2] then
+    OpenInput(HomeDir + '/rtl/msx.pas')
   else
     OpenInput(HomeDir + '/rtl/next.pas');
 
@@ -8843,6 +8985,12 @@ begin
       EmitI('include "' + PosixToNative(HomeDir + '/rtl/agonover.asm"'))
     else if UsesFileOverlays then
     begin
+      if Binary = btMSX2 then
+      begin
+        EmitI('define MAPPER_OVERLAYS');
+        Emit('OVR_COUNT', 'equ ' + IntToStr(CurrentOverlay), '');
+        EmitI('include "' + PosixToNative(HomeDir + '/rtl/mapovr.asm"'));
+      end;
       EmitI('include "' + PosixToNative(HomeDir + '/rtl/fileovr.asm"'));
       Emit('ovl_fcb', 'db 0,"' + OverlayFcbName + '"', 'FCB of overlay file');
       EmitI('ds 24,0');
@@ -8927,7 +9075,7 @@ begin
 
   AsmFile := ChangeExt(SrcFile, '.z80');
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btMSX1, btMSX2] then
     // Shorten to 8.3 for CP/M. SrcFile is absolute, so this is safe.
     BinFile := ParentDir(SrcFile) + '/' + Copy(NameOnly(ChangeExt(SrcFile, '')), 1, 8) + '.com'
   else if Format in [tfBinary, tfPlus3Dos, tfMOSlet] then
@@ -9013,7 +9161,7 @@ const
   (**
    * Printable names of supported platforms. Must be aligned with TBinaryType.
    *)
-  BinaryStr: array[TBinaryType] of String = ('CP/M', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon');
+  BinaryStr: array[TBinaryType] of String = ('CP/M', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon', 'MSX1', 'MSX2');
 
   (**
    * Printable names of supported formats. Must be aligned with TTargetFormat.
@@ -9076,7 +9224,9 @@ function SupportsFormat(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
     btAgon:   SupportsFormat := Format in [tfBinary, tfMosLet];
-    btCPM:    SupportsFormat := Format = tfBinary;
+    btCPM,
+    btMSX1,
+    btMSX2:    SupportsFormat := Format = tfBinary;
     btZX,
     btZX128:  SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfSnapshot];
     btZXN:    SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfRunDir];
@@ -9184,6 +9334,9 @@ const
   Quiet = {$ifdef windows} '' {$else} ' >' + NullDev {$endif};
 var
   Addr, Args, RunFile, S, OldDir: String;
+  I: Integer;
+  F: File;
+  Head: array[0..2] of Byte;
 begin
   if Length(BinFile) <> 0 then
   begin
@@ -9218,6 +9371,104 @@ begin
       ChDir(OldDir);
 
       if (Log <> '') and not KeepInt then DeleteFile(S);
+    end
+    else if Binary in [btMSX1, btMSX2] then
+    begin
+      (* openMSX shows the directory as a disk, with uppercase 8.3 names. *)
+      S := MsxDisk + '/PASTA80.TMP';
+      {$i-}
+      MkDir(S);
+      IOResult;
+      {$i+}
+
+      (* An aborted run may have left the user's AUTOEXEC.BAT in the backup.
+         Put it back first, then start with an empty directory, since the
+         virtual disk is only 720K. *)
+      if FSize(S + '/AUTOEXEC.BAK') <> -1 then
+        CopyFile(S + '/AUTOEXEC.BAK', MsxDisk + '/AUTOEXEC.BAT');
+      CleanDir(S);
+
+      RunFile := UpperStr(NameOnly(BinFile));
+      CopyFile(BinFile, S + '/' + RunFile);
+
+      (* The overlay files (.o00 etc.) of the program, if any. *)
+      for I := 0 to CurrentOverlay - 1 do
+      begin
+        Addr := ChangeExt(BinFile, '.o' + Copy('0', Length(IntToStr(I)), 1) + IntToStr(I));
+        CopyFile(Addr, S + '/' + UpperStr(NameOnly(Addr)));
+      end;
+
+      (* Back up the user's AUTOEXEC.BAT. *)
+      if FSize(MsxDisk + '/AUTOEXEC.BAT') <> -1 then
+        CopyFile(MsxDisk + '/AUTOEXEC.BAT', S + '/AUTOEXEC.BAK');
+
+      if LoaderFile <> '' then
+      begin
+        (* StrFromFile separates lines with LF, but MSX-DOS wants CR LF. *)
+        Addr := StrFromFile(LoaderFile);
+        Args := '';
+        for I := 1 to Length(Addr) do
+          if Addr[I] = #10 then
+            Args := Args + #13#10
+          else
+            Args := Args + Addr[I];
+      end
+      else
+      begin
+        Args := RunFile;
+        if StartParams <> '' then
+          Args := Args + ' ' + StartParams;
+      end;
+
+      StrToFile('CD \PASTA80.TMP'#13#10 + Args + #13, MsxDisk + '/AUTOEXEC.BAT');
+
+      (* A write to port $2E quits, like the port $1F breakpoint for Fuse.
+         Tcl braces instead of quotes, since Execute wraps it all in "". *)
+      Args := '-diska ''' + PosixToNative(MsxDisk) + ''' ' + MsxArgs
+        + ' -command ''debug watchpoint create -type write_io -address 0x2e -command exit'''
+        + ' -command ''set fullspeedwhenloading on'''
+        + ' -command ''set throttle off''';
+
+      (* Debug statements write to port $2F (always) or $2D (condition in
+         L), and the default command of a watchpoint is "debug break". *)
+      if Debug then
+        Args := Args
+          + ' -command ''debug watchpoint create -type write_io -address 0x2f'''
+          + ' -command ''debug watchpoint create -type write_io -address 0x2d -condition {[reg L] != 0}''';
+
+      if Log <> '' then
+        Args := Args
+          + ' -command ''set printerlogfilename {' + PosixToNative(Log) + '}'''
+          + ' -command ''plug printerport logger'''
+      else
+      begin
+        (* Boot at full speed, then throttle once our program starts. It
+           begins with "jp __init" at $0100, like COMMAND2.COM does, so the
+           jump target tells the two apart. Full speed when loading has to
+           go then, too: the drive keeps spinning for a while after loading
+           the program, and openMSX doesn't render frames meanwhile, so the
+           screen would lag behind (e.g. when stopping at a breakpoint). *)
+        Assign(F, BinFile);
+        {$i-}
+        Reset(F, 1);
+        BlockRead(F, Head, 3);
+        Close(F);
+        {$i+}
+        if IOResult = 0 then
+          Args := Args + ' -command ''debug breakpoint create -address 0x0100 -once true'
+            + ' -condition {[peek16 0x0101] == 0x' + IntToHex(Head[1] + 256 * Head[2], 4) + '}'
+            + ' -command {set throttle on; set fullspeedwhenloading off}''';
+      end;
+
+      Execute(OpenMsxCmd, Args);
+
+      if FSize(S + '/AUTOEXEC.BAK') <> -1 then
+      begin
+        CopyFile(S + '/AUTOEXEC.BAK', MsxDisk + '/AUTOEXEC.BAT');
+        DeleteFile(S + '/AUTOEXEC.BAK');
+      end
+      else
+        DeleteFile(MsxDisk + '/AUTOEXEC.BAT');
     end
     else if Binary = btAgon then
     begin
@@ -9661,14 +9912,14 @@ const
    * Which test suites do we need to run for which platform(s)?
    *)
   MandatoryFor: array[0..7] of set of TBinaryType = (
-    [btAgon, btCPM, btZX128, btZXN],
-    [btAgon, btCPM, btZX128, btZXN],
-    [btAgon, btCPM,          btZXN],
-    [btAgon, btCPM, btZX128, btZXN],
-    [btAgon, btCPM                ],
-    [btAgon,        btZX128, btZXN],
-    [btAgon, btCPM, btZX128, btZXN],
-    [btAgon, btCPM, btZX128, btZXN]
+    [btAgon, btCPM, btMSX1, btMSX2, btZX128, btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2, btZX128, btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2,          btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2, btZX128, btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2                ],
+    [btAgon,                        btZX128, btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2, btZX128, btZXN],
+    [btAgon, btCPM, btMSX1, btMSX2, btZX128, btZXN]
   );
 
   (**
@@ -9683,8 +9934,8 @@ const
   (**
    * The output format to use for each target platform.
    *)
-  FormatUsed: array[btCPM .. btAgon] of TTargetFormat = (
-    tfBinary, tfTape, tfTape, tfTape, tfBinary
+  FormatUsed: array[TBinaryType] of TTargetFormat = (
+    tfBinary, tfTape, tfTape, tfTape, tfBinary, tfBinary, tfBinary
   );
 
   (**
@@ -9697,15 +9948,15 @@ const
   (**
    * The loader to use for the errors.pas test suite per platform.
    *)
-  LoaderUsed: array[btCPM .. btAgon] of String = (
-    '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt'
+  LoaderUsed: array[TBinaryType] of String = (
+    '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt', 'msxerrs.bat', 'msxerrs.bat'
   );
 
   (**
    * The total number of expected tests per platform. Adjust for new tests.
    *)
-  TotalTests: array[btCPM .. btAgon] of Integer = (
-    1937, 0, 1744, 1938, 1944
+  TotalTests: array[TBinaryType] of Integer = (
+    1937, 0, 1744, 1938, 1944, 1937, 1937
   );
 
   (**
@@ -9930,6 +10181,8 @@ begin
     WriteLn('  --[zx]128      sets target to ZX Spectrum 128K');
     WriteLn('  --[zx]next     sets target to ZX Spectrum Next');
     WriteLn('  --agon         sets target to Agon Light/Console8');
+    WriteLn('  --msx1         sets target to MSX with MSX-DOS 1');
+    WriteLn('  --msx2         sets target to MSX2 with MSX-DOS 2');
     WriteLn;
     WriteLn('  --bin          generates raw binary file (default)');
     WriteLn('  --3dos         generates binary with +3DOS header');
@@ -9975,6 +10228,10 @@ begin
       Binary := btZXN
     else if SrcFile = '--agon' then
       Binary := btAgon
+    else if SrcFile = '--msx1' then
+      Binary := btMSX1
+    else if SrcFile = '--msx2' then
+      Binary := btMSX2
     else if SrcFile = '--bin' then
       Format := tfBinary
     else if (SrcFile = '--mos') or (SrcFile = '--moslet') then

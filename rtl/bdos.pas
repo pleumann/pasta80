@@ -39,8 +39,13 @@ end;
  *)
 function ReadKey: CHar;
 begin
+  {$ifdef SYS_MSX}
+  (* Waits in the BIOS, which shows the cursor meanwhile. *)
+  ReadKey := Chr(BDOS(7, 0));
+  {$else}
   repeat until KeyPressed;
   ReadKey := Chr(BDOS(6, 255));
+  {$endif}
 end;
 
 (* -------------------------------------------------------------------------- *)

@@ -49,6 +49,10 @@ __newline:
                 ret
 
 __readkey:
+    ifdef SYS_MSX
+                ld      c,7             ; Waits in the BIOS, which shows
+                jp      5               ; the cursor meanwhile (MSX-DOS)
+    else
                 ld      c,11
                 call    5
                 and     a
@@ -57,6 +61,7 @@ __readkey:
                 ld      e,255
                 call    5
                 ret
+    endif
 
 ;
 ; Read number from keyboard

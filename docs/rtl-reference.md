@@ -14,6 +14,7 @@ This reference describes all constants, types, variables, procedures and functio
 | **[ZX128]** | ZX Spectrum 128K only |
 | **[ZXNext]** | ZX Spectrum Next only |
 | **[Agon]** | Agon / Console8 |
+| **[MSX]** | MSX with MSX-DOS |
 
 Note that * indicates "magic" symbols built into the compiler that are not defined in any `.pas` source file.
 
@@ -149,6 +150,7 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 | `InverseOff` | [CPM] [Agon] | Deactivates inverse video display. |
 | `Border(Color: Integer)` | [ZX48] | Sets the border color (0..7). |
 | `SetGraphMode(Mode: Integer)` | [Agon] | Sets the graphics and text screen mode for Agon. |
+| `SetScreenWidth(Width: Integer)` | [MSX] | Sets the screen width in characters (1..40), like the `WIDTH` or `MODE` command. Clears the screen. The width is not restored when the program ends. |
 
 ### Graphics
 
@@ -311,7 +313,7 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `ScreenWidth: Integer` | [All] | Returns the screen width in characters. ZX: `32`; CP/M: `80`. On Agon the value is queried from the VDP and follows the current screen mode (`80` in the default mode 0). |
+| `ScreenWidth: Integer` | [All] | Returns the screen width in characters. ZX: `32`; CP/M: `80`. On Agon the value is queried from the VDP and follows the current screen mode (`80` in the default mode 0). On MSX it follows `SetScreenWidth` or the `WIDTH`/`MODE` command. |
 | `ScreenHeight: Integer` | [All] | Returns the screen height in characters. ZX: `22` — the ROM reserves the bottom two of the 24 physical rows for input and error messages; CP/M: `24`. On Agon the value is queried from the VDP and follows the current screen mode (`60` in the default mode 0). |
 | `WhereX: Integer` | [ZX48] [Agon] | Returns the current cursor column (1-based). Note: On the Spectrum Next this currently only works in layer 0. |
 | `WhereY: Integer` | [ZX48] [Agon] | Returns the current cursor row (1-based). Note: On the Spectrum Next this currently only works in layer 0. |
