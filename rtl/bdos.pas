@@ -30,9 +30,11 @@ procedure ConOut(C: Char); register;        external '__conout';
    the BIOS only, like in Turbo Pascal 3, which never fills that buffer, and
    BDOS function 10 (ReadLn) sees the same keys as KeyPressed and ReadKey.
    CP/M 3's function 6 does respect the buffer, so there we stay with the
-   BDOS, where GET, PUT and SUBMIT can see us. *)
+   BDOS, where GET, PUT and SUBMIT can see us. MSX-DOS has its own BDOS
+   without that buffer, so it uses the BDOS, too. Only CP/M 2.2 (SYS_CPM2)
+   goes through the BIOS. *)
 
-{$ifdef SYS_CPM3}
+{$ifndef SYS_CPM2}
 
 (**
  * Returns True if a key has been pressed (and can be queried using the
@@ -51,8 +53,13 @@ end;
  *)
 function ReadKey: Char;
 begin
+  {$ifdef SYS_MSX}
+  (* Waits in the BIOS, which shows the cursor meanwhile. *)
+  ReadKey := Chr(BDOS(7, 0));
+  {$else}
   repeat until KeyPressed;
   ReadKey := Chr(BDOS(6, 255));
+  {$endif}
 end;
 
 {$else}

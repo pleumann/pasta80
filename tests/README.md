@@ -8,20 +8,20 @@ This folder holds the compiler's test suites. Normally you run them all at once 
 
 ## Suites
 
-| Suite | What it tests | CP/M | 128K | Next | Agon |
-|---|---|:-:|:-:|:-:|:-:|
-| [core](core.pas) | The language and the run-time library: constants, operators, types, control flow, procedures, `Write`/`Str`/`Val`, built-ins and much more. | ✓ | ✓ ᴼ | ✓ ᴼ | ✓ |
-| [heap](heap.pas) | The heap manager: `New`/`Dispose`, `GetMem`/`FreeMem`, small blocks, stress, defragmentation. | ✓ | ✓ | ✓ | ✓ |
-| [files](files.pas) | File I/O: `Text`, typed and untyped files, `Seek`, `Erase`, `Rename`, `IOResult`, large files. | ✓ | | ✓ ᴼ | ✓ |
-| [more](more.pas) | Regression tests that no longer fit into `core` (see below). | ✓ | ✓ | ✓ | ✓ |
-| [params](params.pas) | `ParamCount` and `ParamStr`. | ✓ | | | ✓ |
-| [sound](sound.pas) | `Sound`/`NoSound` (Agon) and `SoundMs` (Spectrum). | | ✓ | ✓ | ✓ |
-| [overlays](overlays.pas) | Far calls between overlays and resident code in all directions, including functions, `var` parameters, recursion and nested procedures. | ✓ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ |
-| [errors](errors.pas) | Runtime errors that must stop the program: division by zero, `Real` overflow, invalid input to `Val`/`Read`, bad string indices, stack overflow, full heap, `Halt`. | ✓ | ✓ ᴼ | ✓ ᴼ | ✓ |
+| Suite | What it tests | CP/M | MSX1 | MSX2 | 128K | Next | Agon |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| [core](core.pas) | The language and the run-time library: constants, operators, types, control flow, procedures, `Write`/`Str`/`Val`, built-ins and much more. | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ |
+| [heap](heap.pas) | The heap manager: `New`/`Dispose`, `GetMem`/`FreeMem`, small blocks, stress, defragmentation. | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [files](files.pas) | File I/O: `Text`, typed and untyped files, `Seek`, `Erase`, `Rename`, `IOResult`, large files. | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | | ✓ ᴼ | ✓ |
+| [more](more.pas) | Regression tests that no longer fit into `core` (see below). | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [params](params.pas) | `ParamCount` and `ParamStr`. | ✓ | ✓ | ✓ | | | ✓ |
+| [sound](sound.pas) | `Sound`/`NoSound` (Agon) and `SoundMs` (Spectrum). | | | | ✓ | ✓ | ✓ |
+| [overlays](overlays.pas) | Far calls between overlays and resident code in all directions, including functions, `var` parameters, recursion and nested procedures. | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ |
+| [errors](errors.pas) | Runtime errors that must stop the program: division by zero, `Real` overflow, invalid input to `Val`/`Read`, bad string indices, stack overflow, full heap, `Halt`. | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ ᴼ | ✓ |
 
 ᴼ built with overlays.
 
-On CP/M, `overlays.pas` runs as an ordinary program, since CP/M has no overlays. The 48K Spectrum is not supported, because `core.pas` doesn't fit there. The 128K has no file system, so `files.pas` doesn't run there.
+On CP/M and MSX1, overlays are loaded from disk whenever they are needed, which makes the suites built with overlays a good test for that mechanism, too. On the MSX2, they are loaded into RAM segments once. The 48K Spectrum is not supported, because `core.pas` doesn't fit there. The 128K has no file system, so `files.pas` doesn't run there.
 
 The authoritative version of this table is `SelfTest` in `pasta80.pas` (`TestSuites`, `MandatoryFor`, `NeedsOverlays`). If the two disagree, the code is right.
 
@@ -42,6 +42,7 @@ Failed assertions: 0
 
 - **CP/M**: as a command line parameter. The compiler starts tnylpo once per case.
 - **Agon**: as a command line parameter, too. The commands come from `misc/agonerrs.txt`, which goes into the `autoexec.txt`.
+- **MSX**: as a command line parameter, too. The commands come from `misc/msxerrs.bat`, which goes into the `AUTOEXEC.BAT`.
 - **128K and Next**: There is no command line, so the program counts for itself. A BASIC loader (`misc/errors128.bas`, `misc/errorsnext.bas`) calls it again until it reports that no cases are left.
 
 Each case first prints the output it expects, e.g. `Expected output: Division by zero`. The last line of the case must match it. The comment at the top of `errors.pas` has the details.
@@ -55,7 +56,7 @@ $ pasta80 tests/heap.pas && tnylpo tests/heap.com   # CP/M
 $ pasta80 --128 --tape tests/core.pas               # Spectrum 128K, then load core.tap in Fuse
 ```
 
-`--selftest` uses the formats `--tape` (Spectrum) and the default binary (CP/M, Agon). Overlays are on by default, so there is no need to pass `--ovr`.
+`--selftest` uses the formats `--tape` (Spectrum) and the default binary (CP/M, MSX, Agon). Overlays are on by default, so there is no need to pass `--ovr`.
 
 `params.pas` expects the parameters `TIC TAC     TOE`, with several spaces before `TOE`.
 

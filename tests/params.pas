@@ -47,5 +47,8 @@ begin
     {$ifdef SYS_ZX128}
       inline($3e / $00 / $d3 / $1f);
     {$endif}
+    {$ifdef SYS_MSX}
+      inline($3e / $00 / $d3 / $2e);
+    {$endif}
   {$endif}
 end.

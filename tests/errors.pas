@@ -43,9 +43,9 @@ program Errors;
    a screen build. In a printer build there is nobody to answer it, so the
    same situation means the opposite: nothing left to do. The program says
    so and then stops the emulator itself (QuitHost), which is how an
-   unattended run ends on every target. On Agon that is the last line of
-   autoexec.txt calling it with a number past the end; on the ZX it happens
-   by itself once the counter runs off the end.
+   unattended run ends on every target. On Agon and MSX that is the last
+   line of autoexec.txt or AUTOEXEC.BAT calling it with a number past the
+   end; on the ZX it happens by itself once the counter runs off the end.
 
    Every case announces itself before it runs:
 
@@ -1036,8 +1036,10 @@ end;
  * Every target says that differently: CSpect exits on its break opcode when
  * started with -exit, the Agon emulator on a write to port 0, and Fuse on a
  * breakpoint that has to be tripped by a write to port $1F -- harmless on
- * real hardware, where $1F is the read-only Kempston port. CP/M has no
- * emulator to stop: tnylpo ends when the program does.
+ * real hardware, where $1F is the read-only Kempston port. openMSX works
+ * like Fuse, with a watchpoint on a write to port $2E, which is otherwise
+ * only used by openMSX's own debug device. CP/M has no emulator to stop:
+ * tnylpo ends when the program does.
  *)
 procedure QuitHost;
 begin
@@ -1051,6 +1053,9 @@ begin
 
   {$ifdef SYS_ZX128}
     inline($3e / $00 / $d3 / $1f);
+  {$endif}
+  {$ifdef SYS_MSX}
+    inline($3e / $00 / $d3 / $2e);
   {$endif}
 end;
 {$endif}

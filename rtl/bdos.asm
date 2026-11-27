@@ -1,12 +1,14 @@
 ;
-; Console I/O. On CP/M 3 (SYS_CPM3), everything goes through the BDOS. On
-; CP/M 2.2, the BDOS keeps a key that function 11 or console output (when
-; checking for Ctrl-S) has seen in a buffer of its own, which function 6
-; bypasses, so mixing them loses keys. There, the console goes through the
-; BIOS only, like in Turbo Pascal 3. Nothing ever fills that buffer then.
+; Console I/O. On CP/M 2.2 (SYS_CPM2), the BDOS keeps a key that function 11
+; or console output (when checking for Ctrl-S) has seen in a buffer of its
+; own, which function 6 bypasses, so mixing them loses keys. There, the console
+; goes through the BIOS only, like in Turbo Pascal 3. Nothing ever fills that
+; buffer then. Everywhere else (CP/M 3, MSX), everything goes through the BDOS.
+; MSX-DOS is CP/M 2.2 compatible, but its BDOS is a different implementation
+; that works on the MSX BIOS keyboard buffer and doesn't have this problem.
 ;
 
-    ifndef SYS_CPM3
+    ifdef SYS_CPM2
 
 ;
 ; Calls a BIOS function. Some BIOSes use IX, which holds our frame pointer,
@@ -41,7 +43,7 @@ __putc:
                 ld      c,5             ; LST: instead of the console
                 jp      5
         else
-          ifdef SYS_CPM3
+          ifndef SYS_CPM2
                 ld      e,a
                 ld      c,2
                 jp      5
@@ -84,7 +86,7 @@ __newline:
                 ld      a,10
                 jp      __putc
 
-    ifdef SYS_CPM3
+    ifndef SYS_CPM2
 
 ;
 ; Reads a line from the console into __linebuf via BDOS function 10, which
