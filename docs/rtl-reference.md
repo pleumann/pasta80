@@ -14,7 +14,7 @@ This reference describes all constants, types, variables, procedures and functio
 | **[ZX128]** | ZX Spectrum 128K only |
 | **[ZXNext]** | ZX Spectrum Next only |
 | **[Agon]** | Agon / Console8 |
-| **[MSX]** | MSX with MSX-DOS |
+| **[MSX]** | MSX with MSX-DOS 1/2 or Nextor |
 
 Note that * indicates "magic" symbols built into the compiler that are not defined in any `.pas` source file.
 
@@ -28,15 +28,15 @@ Note that * indicates "magic" symbols built into the compiler that are not defin
 | `True` | `Boolean` | `1` | [All*] | Boolean value "true". |
 | `MaxInt` | `Integer` | `32767` | [All] | Largest representable `Integer` value. |
 | `MinInt` | `Integer` | `-32768` | [All] | Smallest representable `Integer` value. |
-| `Black` | `Integer` | `0` | [All] | Color constant black. |
-| `Blue` | `Integer` | Depends | [All] | Color constant blue. CP/M and ZX: `1`; Agon: `4`. |
-| `Red` | `Integer` | Depends | [All] | Color constant red. CP/M and ZX: `2`; Agon: `1`. |
-| `Magenta` | `Integer` | Depends | [All] | Color constant magenta. CP/M and ZX: `3`; Agon: `5`. |
-| `Green` | `Integer` | Depends | [All] | Color constant green. CP/M and ZX: `4`; Agon: `2`. |
-| `Cyan` | `Integer` | Depends | [All] | Color constant cyan. CP/M and ZX: `5`; Agon: `6`. |
-| `Yellow` | `Integer` | Depends | [All] | Color constant yellow. CP/M and ZX: `6`; Agon: `3`. |
-| `White` | `Integer` | `7` | [All] | Color constant white. |
-| `LineBreak` | `String` | Depends | [All] | Line-break convention. ZX: `#13`; CP/M and Agon: `#13#10`. |
+| `Black` | `Integer` | Depends | [All] | Color constant black. CP/M, ZX and Agon: `0`; MSX: `1`. |
+| `Blue` | `Integer` | Depends | [All] | Color constant blue. CP/M and ZX: `1`; Agon: `4`; MSX: `5`. |
+| `Red` | `Integer` | Depends | [All] | Color constant red. CP/M and ZX: `2`; Agon: `1`; MSX: `8`. |
+| `Magenta` | `Integer` | Depends | [All] | Color constant magenta. CP/M and ZX: `3`; Agon: `5`; MSX: `13`. |
+| `Green` | `Integer` | Depends | [All] | Color constant green. CP/M and ZX: `4`; Agon: `2`; MSX: `2`. |
+| `Cyan` | `Integer` | Depends | [All] | Color constant cyan. CP/M and ZX: `5`; Agon: `6`; MSX: `7`. |
+| `Yellow` | `Integer` | Depends | [All] | Color constant yellow. CP/M and ZX: `6`; Agon: `3`; MSX: `11`. |
+| `White` | `Integer` | Depends | [All] | Color constant white. CP/M, ZX and Agon: `7`; MSX: `15`. |
+| `LineBreak` | `String` | Depends | [All] | Line-break convention. ZX: `#13`; CP/M, MSX and Agon: `#13#10`. |
 
 ---
 
@@ -122,17 +122,17 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `Assign(var F; Name: String)` | [CPM*] [ZXNext*] [Agon*] | Associates the file variable `F` with the file name `Name`. |
-| `Reset(var F)` | [CPM*] [ZXNext*] [Agon*] | Opens file `F` for reading (and for writing in the case of untyped files). |
-| `Rewrite(var F)` | [CPM*] [ZXNext*] [Agon*] | Creates or truncates file `F` and opens it for writing. |
-| `Append(var F)` | [CPM*] [ZXNext*] [Agon*] | Opens file `F` for appending at the end. |
-| `Close(var F)` | [CPM*] [ZXNext*] [Agon*] | Closes file `F` and flushes any pending buffer data. |
-| `Flush(var F)` | [CPM*] [ZXNext*] [Agon*] | Writes any pending buffer data of file `F` to the medium. |
-| `Seek(var F; I: Integer)` | [CPM*] [ZXNext*] [Agon*] | Sets the current position in typed or untyped file `F` to the record at index `I`. |
-| `Erase(var F)` | [CPM*] [ZXNext*] [Agon*] | Deletes the file associated with file variable `F` from the storage medium. |
-| `Rename(var F; NewName: String)` | [CPM*] [ZXNext*] [Agon*] | Renames the file associated with file variable `F` to `NewName`. |
-| `BlockRead(var F: File; var Buf; Count: Integer [; var Actual: Integer])` | [CPM*] [ZXNext*] [Agon*] | Reads `Count` 128-byte blocks from untyped file `F` into `Buf`. The optional `Actual` receives the number actually read. |
-| `BlockWrite(var F: File; var Buf; Count: Integer [; var Actual: Integer])` | [CPM*] [ZXNext*] [Agon*] | Writes `Count` 128-byte blocks from `Buf` to untyped file `F`. |
+| `Assign(var F; Name: String)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Associates the file variable `F` with the file name `Name`. |
+| `Reset(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Opens file `F` for reading (and for writing in the case of untyped files). |
+| `Rewrite(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Creates or truncates file `F` and opens it for writing. |
+| `Append(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Opens file `F` for appending at the end. |
+| `Close(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Closes file `F` and flushes any pending buffer data. |
+| `Flush(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Writes any pending buffer data of file `F` to the medium. |
+| `Seek(var F; I: Integer)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Sets the current position in typed or untyped file `F` to the record at index `I`. |
+| `Erase(var F)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Deletes the file associated with file variable `F` from the storage medium. |
+| `Rename(var F; NewName: String)` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Renames the file associated with file variable `F` to `NewName`. |
+| `BlockRead(var F: File; var Buf; Count: Integer [; var Actual: Integer])` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Reads `Count` 128-byte blocks from untyped file `F` into `Buf`. The optional `Actual` receives the number actually read. |
+| `BlockWrite(var F: File; var Buf; Count: Integer [; var Actual: Integer])` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Writes `Count` 128-byte blocks from `Buf` to untyped file `F`. |
 
 ### Screen and Cursor
 
@@ -140,22 +140,22 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 |-----------|----------|-------------|
 | `ClrScr` | [All] | Clears the screen using the most recently set foreground and background attributes. |
 | `GotoXY(X, Y: Integer)` | [All] | Moves the cursor to column `X` (1-based) and row `Y` (1-based). |
-| `TextColor(Color: Integer)` | [All] | Sets the foreground color. Possible values depend on target and screen mode. Symbolic constants exist. |
-| `TextBackground(Color: Integer)` | [All] | Sets the background color. Possible values depend on target and screen mode. Symbolic constants exist. |
+| `TextColor(Color: Integer)` | [All] | Sets the foreground color. Possible values depend on target and screen mode. Symbolic constants exist. On MSX the color applies to the whole screen. |
+| `TextBackground(Color: Integer)` | [All] | Sets the background color. Possible values depend on target and screen mode. Symbolic constants exist. On MSX the color applies to the whole screen. |
 | `CursorOn` | [All] | Shows the cursor. No-op on ZX. |
 | `CursorOff` | [All] | Hides the cursor. No-op on ZX. |
-| `ClrEol` | [CPM] [Agon] | Clears from the cursor to the end of the current line. |
-| `ClrEos` | [CPM] [Agon] | Clears from the cursor to the end of the screen. |
-| `InsLine` | [CPM] [Agon] | Inserts a blank line at the cursor position and scrolls everything below down. |
-| `DelLine` | [CPM] [Agon] | Deletes the line at the cursor position and scrolls everything below up. |
-| `HighVideo` | [CPM] [Agon] | Switches to high-intensity / reverse video. |
-| `LowVideo` | [CPM] [Agon] | Switches to low-intensity video. |
-| `NormVideo` | [CPM] [Agon] | Restores normal video intensity. |
-| `InverseOn` | [CPM] [Agon] | Activates inverse (reverse) video display. |
-| `InverseOff` | [CPM] [Agon] | Deactivates inverse video display. |
+| `ClrEol` | [CPM] [MSX] [Agon] | Clears from the cursor to the end of the current line. |
+| `ClrEos` | [CPM] [MSX] [Agon] | Clears from the cursor to the end of the screen. |
+| `InsLine` | [CPM] [MSX] [Agon] | Inserts a blank line at the cursor position and scrolls everything below down. |
+| `DelLine` | [CPM] [MSX] [Agon] | Deletes the line at the cursor position and scrolls everything below up. |
+| `HighVideo` | [CPM] [MSX] [Agon] | Switches to high-intensity / reverse video. No-op on MSX. |
+| `LowVideo` | [CPM] [MSX] [Agon] | Switches to low-intensity video. No-op on MSX. |
+| `NormVideo` | [CPM] [MSX] [Agon] | Restores normal video intensity. No-op on MSX. |
+| `InverseOn` | [CPM] [MSX] [Agon] | Activates inverse (reverse) video display. No-op on MSX. |
+| `InverseOff` | [CPM] [MSX] [Agon] | Deactivates inverse video display. No-op on MSX. |
 | `Border(Color: Integer)` | [ZX48] | Sets the border color (0..7). |
 | `SetGraphMode(Mode: Integer)` | [Agon] | Sets the graphics and text screen mode for Agon. |
-| `SetScreenWidth(Width: Integer)` | [MSX] | Sets the screen width in characters (1..40), like the `WIDTH` or `MODE` command. Clears the screen. The width is not restored when the program ends. |
+| `SetScreenWidth(Width: Integer)` | [MSX] | Sets the screen width in characters (1..40, or 1..80 for the `--msx2` target on an MSX2 or newer), like the `WIDTH` or `MODE` command. Clears the screen. The width is not restored when the program ends. |
 
 ### Graphics
 
@@ -180,7 +180,7 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `Delay(Duration: Integer)` | [ZX48] [CPM] [Agon] | Waits approximately `Duration` milliseconds. On the ZX Spectrum the resolution is a multiple of 20 ms (50 Hz interrupt). On the Agon approximately 17 ms (60 Hz refresh). Does not work when interrupts are disabled. |
+| `Delay(Duration: Integer)` | [ZX48] [CPM] [MSX] [Agon] | Waits approximately `Duration` milliseconds. On the ZX Spectrum the resolution is a multiple of 20 ms (50 Hz interrupt). On the Agon approximately 17 ms (60 Hz refresh). On MSX 20 ms or 16.7 ms, depending on the video frequency. Does not work when interrupts are disabled. |
 
 ### Memory Management (ZX Spectrum 128K / Next)
 
@@ -298,28 +298,29 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `Eof(var F): Boolean` | [CPM*] [ZXNext*] [Agon*] | Returns `True` if the end of file has been reached or an error occurred. |
-| `Eoln(var F: Text): Boolean` | [CPM*] [ZXNext*] [Agon*] | Returns `True` if the current character is the end-of-line marker. |
-| `SeekEof(var F: Text): Boolean` | [CPM*] [ZXNext*] [Agon*] | Skips spaces and line breaks and returns `True` if end of file follows. |
-| `SeekEoln(var F: Text): Boolean` | [CPM*] [ZXNext*] [Agon*] | Skips spaces and tabs and returns `True` if end of line or end of file follows. |
-| `FilePos(var F): Integer` | [CPM*] [ZXNext*] [Agon*] | Returns the current file position (record index, 0-based). `F` must be either typed or untyped. |
-| `FileSize(var F: File): Integer` | [CPM*] [ZXNext*] [Agon*] | Returns the total number of records in the file. `F` must be either typed or untyped. |
+| `Eof(var F): Boolean` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Returns `True` if the end of file has been reached or an error occurred. |
+| `Eoln(var F: Text): Boolean` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Returns `True` if the current character is the end-of-line marker. |
+| `SeekEof(var F: Text): Boolean` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Skips spaces and line breaks and returns `True` if end of file follows. |
+| `SeekEoln(var F: Text): Boolean` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Skips spaces and tabs and returns `True` if end of line or end of file follows. |
+| `FilePos(var F): Integer` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Returns the current file position (record index, 0-based). `F` must be either typed or untyped. |
+| `FileSize(var F: File): Integer` | [CPM*] [MSX*] [ZXNext*] [Agon*] | Returns the total number of records in the file. `F` must be either typed or untyped. |
 | `IOResult: Byte` | [All] | Returns `LastError` and resets it to `0` so that further file operations can proceed. |
 
 ### Keyboard and Timing
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `KeyPressed: Boolean` | [ZX48] [CPM] [Agon] | Returns `True` if a key has been pressed and `ReadKey` can be called without blocking. |
-| `ReadKey: Char` | [ZX48] [CPM] [Agon] | Reads a key press and returns the corresponding ASCII character. Waits for a key press if none is pending. On the ZX Spectrum, requires interrupts to be enabled. |
+| `KeyPressed: Boolean` | [ZX48] [CPM] [MSX] [Agon] | Returns `True` if a key has been pressed and `ReadKey` can be called without blocking. |
+| `ReadKey: Char` | [ZX48] [CPM] [MSX] [Agon] | Reads a key press and returns the corresponding ASCII character. Waits for a key press if none is pending. On the ZX Spectrum, requires interrupts to be enabled. |
 | `Frames: Real` | [ZX48] [Agon] | Returns the number of frames since startup. On the ZX Spectrum this is the ROM's 24-bit frame counter, running at 50 Hz (multiply by 20 to get milliseconds). On the Agon it is derived from the MOS system timer and runs at 60 Hz (multiply by 17 for an approximate millisecond value). |
+| `Is50Hz: Boolean` | [MSX] | Returns `True` if the machine runs at 50 Hz (PAL), `False` if at 60 Hz (NTSC). |
 
 ### Screen and Cursor
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
 | `ScreenWidth: Integer` | [All] | Returns the screen width in characters. ZX: `32`; CP/M: `80`. On Agon the value is queried from the VDP and follows the current screen mode (`80` in the default mode 0). On MSX it follows `SetScreenWidth` or the `WIDTH`/`MODE` command. |
-| `ScreenHeight: Integer` | [All] | Returns the screen height in characters. ZX: `22` — the ROM reserves the bottom two of the 24 physical rows for input and error messages; CP/M: `24`. On Agon the value is queried from the VDP and follows the current screen mode (`60` in the default mode 0). |
+| `ScreenHeight: Integer` | [All] | Returns the screen height in characters. ZX: `22` — the ROM reserves the bottom two of the 24 physical rows for input and error messages; CP/M and MSX: `24`. On Agon the value is queried from the VDP and follows the current screen mode (`60` in the default mode 0). |
 | `WhereX: Integer` | [ZX48] [Agon] | Returns the current cursor column (1-based). Note: On the Spectrum Next this currently only works in layer 0. |
 | `WhereY: Integer` | [ZX48] [Agon] | Returns the current cursor row (1-based). Note: On the Spectrum Next this currently only works in layer 0. |
 | `GetGraphMode: Integer` | [Agon] | Returns the current graphics and text screen mode, as set by `SetGraphMode`. |
@@ -339,14 +340,14 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 | `GetMemPage(Slot: Byte): Byte` | [ZXNext] | Returns the 8K memory page currently mapped to slot `Slot` (0..7). |
 
 
-### CP/M / Agon OS Interface
+### CP/M / MSX / Agon OS Interface
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `Bdos(Func: Integer [; Param: Integer]): Byte` | [CPM*] [Agon*] | Executes a BDOS/MOS system call and returns the result in register A as a `Byte`. If `Param` is omitted, 0 is passed. |
-| `BdosHL(Func: Integer [; Param: Integer]): Integer` | [CPM*] [Agon*] | Like `Bdos`, but returns the full HL register value as an `Integer`. |
-| `ParamCount: Byte` | [CPM] [Agon] | Returns the number of command-line parameters. |
-| `ParamStr(I: Byte): String` | [CPM] [Agon] | Returns the `I`-th command-line parameter, or an empty string if `I` is out of range. |
+| `Bdos(Func: Integer [; Param: Integer]): Byte` | [CPM*] [MSX*] [Agon*] | Executes a BDOS/MOS system call and returns the result in register A as a `Byte`. If `Param` is omitted, 0 is passed. |
+| `BdosHL(Func: Integer [; Param: Integer]): Integer` | [CPM*] [MSX*] [Agon*] | Like `Bdos`, but returns the full HL register value as an `Integer`. |
+| `ParamCount: Byte` | [CPM] [MSX] [Agon] | Returns the number of command-line parameters. |
+| `ParamStr(I: Byte): String` | [CPM] [MSX] [Agon] | Returns the `I`-th command-line parameter, or an empty string if `I` is out of range. |
 
 ## Internal
 
@@ -359,9 +360,9 @@ These identifiers are part of the run-time infrastructure. They may be visible i
 | `PBlock = ^TBlock` | [All] | Pointer to a free heap block. |
 | `TBlock = record Next: PBlock; Size: Integer end` | [All] | Entry in the heap free list. `Next` points to the next block; `Size` gives its size in bytes. |
 | `Registers` | [ZXNext] [Agon] | Helper type for passing Z80 registers to esxDOS / MOS calls. Variant with byte fields (`F, A, C, B, E, D, L, H`) and integer fields (`AF, BC, DE, HL`). |
-| `FileControlBlock` | [CPM] [ZXNext] [Agon] | Internal file control block. CP/M: drive number, filename, extension and CP/M-internal fields. Next/Agon: handle, null-terminated filename and record position. |
-| `TextRec` | [CPM] [ZXNext] [Agon] | Internal representation of a text file. Contains a `FileControlBlock`, status flags and a 128-byte sector buffer. |
-| `FileRec` | [CPM] [ZXNext] [Agon] | Internal representation of a typed file. Contains a `FileControlBlock`, component size and count, and a 128-byte sector buffer. |
+| `FileControlBlock` | [CPM] [MSX] [ZXNext] [Agon] | Internal file control block. CP/M: drive number, filename, extension and CP/M-internal fields. Next/Agon: handle, null-terminated filename and record position. |
+| `TextRec` | [CPM] [MSX] [ZXNext] [Agon] | Internal representation of a text file. Contains a `FileControlBlock`, status flags and a 128-byte sector buffer. |
+| `FileRec` | [CPM] [MSX] [ZXNext] [Agon] | Internal representation of a typed file. Contains a `FileControlBlock`, component size and count, and a 128-byte sector buffer. |
 
 ### Variables
 
@@ -381,8 +382,8 @@ These identifiers are part of the run-time infrastructure. They may be visible i
 | `CheckBreak` | [All] | Tests whether the user tried to interrupt the program and terminates the program if so. The actual key combination depends on the platform: Break+Space on ZX machines, Ctrl-C elsewhere. Inserted automatically by the compiler in appropriate places when `{$u+}` is active. |
 | `CheckStack` | [All] | Checks for stack overflow. Inserted automatically by the compiler at the start of every procedure/function when `{$k+}` is active. |
 | `BDosThrow` | [All] | Checks `LastError` and terminates the program with an error message if the value is non-zero. Inserted automatically by the compiler after file operations in `{$i+}` mode. |
-| `BDosCatch(Func: Byte; Param: Integer)` | [CPM] | Executes a BDOS call and stores a non-zero return value in `LastError`. |
-| `ConOut(C: Char)` | [CPM] [Agon] | Sends character `C` directly to the console driver (BDOS call 2 / VDP). |
+| `BDosCatch(Func: Byte; Param: Integer)` | [CPM] [MSX] | Executes a BDOS call and stores a non-zero return value in `LastError`. |
+| `ConOut(C: Char)` | [CPM] [MSX] [Agon] | Sends character `C` directly to the console driver (BDOS call 2 / VDP). |
 | `MOSAPISeek(var R: Registers): Byte` | [Agon] | Specialised variant of the MOS API call for seek operations. |
 | `MOSAPIOSCLI(I: Integer): Byte` | [Agon] | Passes a command line to MOS for execution. Used by `Exec`, which stores the result in `DosExitCode`. |
 
