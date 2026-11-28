@@ -607,6 +607,12 @@ The following screenshots show two applications compiled for the ZX Spectrum Nex
 | :--------: | :--------: |
 | ![Screenshot](docs/images/maze.png) | ![Screenshot](docs/images/hat256.png) |
 
+These two were compiled for the MSX target and are running in the openMSX emulator.
+
+| 2048 | Animals |
+| :--------: | :--------: |
+| ![Screenshot](docs/images/2048msx.png) | ![Screenshot](docs/images/animals.png) |
+
 The final two screenshots show two applications compiled for the Agon target and running in the Fab Agon Emulator.
 
 | [Tale of Ancient Land](https://gitlab.com/delysio/adventure) | Mandelbrot Set |
