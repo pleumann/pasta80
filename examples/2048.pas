@@ -25,8 +25,10 @@ var
 
 procedure SetColors(Index: Integer);
 begin
+  {$ifndef SYS_MSX}       (* Colors apply to the whole screen on MSX. *)
   TextBackground(Background[Index]);
   TextColor(Foreground[Index]);
+  {$endif}
 end;
 
 procedure PrintLogo(S: string);
@@ -40,9 +42,13 @@ begin
     C := S[I];
     if C = ' ' then Write(' ') else
     begin
+      {$ifdef SYS_MSX}
+      Write('#');
+      {$else}
       SetColors(Ord(C) - 48);
       Write(' ');
       SetColors(0);
+      {$endif}
     end;
   end;
   WriteLn;
@@ -221,8 +227,10 @@ begin
 
   Randomize;
 
+  {$ifndef SYS_MSX}
   TextBackground(0);
   TextColor(7);
+  {$endif}
 
   ClrScr;
 

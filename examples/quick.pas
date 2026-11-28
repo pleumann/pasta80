@@ -17,10 +17,19 @@ var
 
 procedure Dump(var A: TIntArray);
 var
-  I: Integer;
+  I, X: Integer;
 begin
+  X := 0;
   for I := 1 to Count do
-    Write(A[I], ' ');
+  begin
+    if X + 4 > ScreenWidth then
+    begin
+      WriteLn;
+      X := 0;
+    end;
+    Write(A[I]:4);
+    X := X + 4;
+  end;
   WriteLn;
   WriteLn;
 end;

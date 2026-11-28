@@ -14,6 +14,9 @@ var
   Cell: string[2];
   C: Char;
 
+const
+  Colors: array[0..5] of Integer = (Blue, Red, Magenta, Green, Cyan, Yellow);
+
 procedure Paint;
 var
   X, Y: Integer;
@@ -22,6 +25,9 @@ begin
   begin
     GotoXY(Margin, 1 + Y);
     for X := 0 to Width - 1 do
+      {$ifdef SYS_MSX}        (* Colors apply to the whole screen on MSX. *)
+      if Map[This][Y][X] = 1 then Write('#') else Write(' ');
+      {$else}
       if Map[This][Y][X] = 1 then
       begin
         TextBackground(Color);
@@ -30,6 +36,7 @@ begin
       end
       else
         Write(Cell);
+      {$endif}
   end;
 
   Inc(Color);
@@ -76,10 +83,10 @@ procedure Setup;
 var
   X, Y: Integer;
 begin
-  if ScreenWidth = 32 then
+  if ScreenWidth < 2 * Width then
   begin
     Cell := ' ';
-    Margin := 1;
+    Margin := 1 + (ScreenWidth - Width) div 2;
   end
   else
   begin
@@ -117,19 +124,23 @@ begin
   while not KeyPressed do
   begin
     Inc(Cycle);
-    TextColor(1 + Cycle mod 6);
+    TextColor(Colors[Cycle mod 6]);
     Paint;
+    {$ifndef SYS_MSX}
     TextBackground(White);
     TextColor(Black);
+    {$endif}
     GotoXY(Margin, 22);
 
-    if ScreenWidth = 32 then
+    if ScreenWidth < 2 * Width then
       Write(' Cycle: ', Cycle:3, ' Alive: ', Live:3, ' Key=Exit ')
     else
       Write(' Cycle: ', Cycle:5,'  Alive: ', Live:3, '  Press any key to exit. ':38);
 
+    {$ifndef SYS_MSX}
     TextBackground(Black);
     TextColor(White);
+    {$endif}
 
     Think;
   end;

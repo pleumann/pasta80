@@ -25,7 +25,7 @@ var
 
 begin
   repeat
-    WriteLn('Enter a message (leave empty to exit).');
+    WriteLn('Enter a message (empty to exit).');
     ReadLn(S);
     WriteLn(Crypt(S));
     WriteLn;
