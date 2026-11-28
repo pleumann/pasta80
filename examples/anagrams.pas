@@ -19,7 +19,7 @@ begin
   begin
     Write(S:16);
     B := B + 16;
-    if B = ScreenWidth then
+    if B + 16 > ScreenWidth then
     begin
       WriteLn;
       B := 0;

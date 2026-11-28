@@ -13,8 +13,14 @@ var
   This, Next, Cycle, Live, Margin, CursorX, CursorY: Integer;
   Cell: string[2];
   Cursor: string[2];
+  Full: string[2];
   C: Char;
   Paused: Boolean;
+
+{$ifdef SYS_MSX}
+const
+  Colors: array[0..5] of Integer = (Blue, Red, Magenta, Green, Cyan, Yellow);
+{$endif}
 
 procedure Paint;
 var
@@ -26,9 +32,15 @@ begin
     GotoXY(Margin, 1 + Y);
     for X := 0 to Width - 1 do
       begin
+        {$ifdef SYS_MSX}      (* Colors apply to the whole screen on MSX. *)
+        if (X = CursorX) and (Y = CursorY) then Write(Cursor)
+        else if Map[This][Y][X] = 1 then Write(Full)
+        else Write(Cell);
+        {$else}
         if Map[This][Y][X] = 1 then TextBackground(Color);
-        if (x = CursorX) and (y = CursorY) then Write(Cursor) else Write(Cell);
+        if (X = CursorX) and (Y = CursorY) then Write(Cursor) else Write(Cell);
         TextBackground(Black);
+        {$endif}
       end;
   end;
 end;
@@ -73,15 +85,17 @@ procedure Setup;
 var
   X, Y: Integer;
 begin
-  if ScreenWidth = 32 then
+  if ScreenWidth < 2 * Width then
   begin
     Cell := ' ';
+    Full := '#';
     Cursor := 'O';
-    Margin := 1;
+    Margin := 1 + (ScreenWidth - Width) div 2;
   end
   else
   begin
     Cell := '  ';
+    Full := '##';
     Cursor := '[]';
     Margin := 8;
   end;
@@ -127,18 +141,25 @@ begin
       'q': break;
     end;
 
+    {$ifdef SYS_MSX}
+    TextColor(Colors[Cycle mod 6]);
+    {$endif}
     Paint;
+    {$ifndef SYS_MSX}
     TextBackground(White);
     TextColor(Black);
+    {$endif}
     GotoXY(Margin, 22);
 
-    if ScreenWidth < 40 then
+    if ScreenWidth < 2 * Width then
       Write(' C: ', Cycle:3, ' L: ', Live:3, ' wasd/p/t/q')
     else
       Write(' Cycle: ', Cycle:5,'  Alive: ', Live:3, ' Keys: wasd/p/t/q ':38);
 
+    {$ifndef SYS_MSX}
     TextBackground(Black);
     TextColor(White);
+    {$endif}
 
     if not Paused then 
     begin

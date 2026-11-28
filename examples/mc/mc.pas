@@ -28,6 +28,10 @@ program MicroCalc;
   {$endif}
 {$endif}
 
+{$ifdef SYS_MSX}
+  {$error This program only compiles for CP/M and Agon.}
+{$endif}
+
 {$A+,U-} { $R-,V-,X-,C- }
 
 

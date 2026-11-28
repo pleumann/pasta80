@@ -6,7 +6,7 @@ program Animals;
 {$ifndef SYS_CPM}
   {$ifndef SYS_AGON}
     {$ifndef SYS_ZXNEXT}
-      {$error Agon, CP/M, or ZX Spectrum Next required.}
+      {$error Agon, CP/M, MSX, or ZX Spectrum Next required.}
     {$endif}
   {$endif}
 {$endif}

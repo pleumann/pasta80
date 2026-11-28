@@ -3,6 +3,10 @@
  *)
 program Colors;
 
+{$ifdef SYS_MSX}
+  {$error Agon, CP/M, or ZX Spectrum 48K/128K/Next required.}
+{$endif}
+
 var
   B, C: Integer;
 begin

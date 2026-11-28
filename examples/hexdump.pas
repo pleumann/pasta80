@@ -5,7 +5,7 @@ program HexDump;
 
 {$ifndef SYS_CPM}
   {$ifndef SYS_AGON}
-    {$error Agon or CP/M required.}
+    {$error Agon, CP/M, or MSX required.}
   {$endif}
 {$endif}
 
@@ -45,34 +45,38 @@ begin
   Reset(T);
 
   I := 0;
-
-  Write('00000000');
   S := '';
 
+  (* 8 bytes per line, grouped in pairs like xxd does, so a line takes 35
+     characters and fits even narrow screens (MSX has 37 by default). *)
   repeat
     Read(T, C);
-    Write('  $', HexStr(Ord(C), 2));
+    if I mod 8 = 0 then Write(HexStr(I, 4), ':');
+    if I mod 2 = 0 then Write(' ');
+    Write(HexStr(Ord(C), 2));
     if (C >= ' ') and (C <= '~') then
-      S := S + C + ' '
+      S := S + C
     else
-      S := S + '. ';
+      S := S + '.';
     I := I + 1;
 
     if I mod 8 = 0 then
     begin
       WriteLn('  ', S);
       S := '';
-      Write(HexStr(I, 8));
     end;
   until C = #26;
 
-  while I mod 8 <> 0 do
+  if I mod 8 <> 0 then
   begin
-    Write('     ');
-    Inc(I);
+    while I mod 8 <> 0 do
+    begin
+      if I mod 2 = 0 then Write(' ');
+      Write('  ');
+      Inc(I);
+    end;
+    WriteLn('  ', S);
   end;
-  
-  WriteLn('  ', S);
 
   Close(T);
 end.
