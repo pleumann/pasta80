@@ -64,90 +64,49 @@ __readkey:
     endif
 
 ;
-; Read number from keyboard
+; Reads a line from the console into __linebuf via BDOS function 10, which
+; also does the line editing. The buffer layout (__linemax, __linelen,
+; __linebuf) is the one BDOS expects. The line is 0-terminated afterwards,
+; __lineptr points to its start, and __linemax (BufLen) is reset to the
+; default.
 ;
 ; Entry:  -
-; Exit:   HL
-; Uses:   AF,BC,DE
-;
-; TODO Separate input from string-to-integer functionality
+; Exit:   -
+; Uses:   AF,BC,DE,HL
 ;
 
-__getline_old:
-                ld      hl,127
-                ld      (__linemax),hl
+__getline:
+                push    ix
                 ld      de,__linemax
                 ld      c,10
                 call    5
-                ld      a,13
-                call    __putc
-                ld      a,10
-                call    __putc
+                pop     ix
                 ld      a,(__linelen)
-                ld      d,0
                 ld      e,a
+                ld      d,0
                 ld      hl,__linebuf
+                ld      (__lineptr),hl
                 add     hl,de
                 ld      (hl),0
-                and     a
-                sbc     hl,de
-                ld      (__lineptr),hl
-                ret
-
-__getline:
-                ld      hl,__linebuf
-                ld      (__lineptr),hl
-                xor     a
-                ld      (__linelen),a
-__readline1:
-                call    __readkey
-                cp      ' '
-                jr      c, __readline2
-                cp      127
-                jr      nc,__readline2
-                ld      b,a
-                ld      a,(__linelen)
-                ld      hl,__linemax
-                cp      (hl)
-                ld      a,b
-                jr      nc,__readline1  ; buffer full, ignore key
-                ld      hl,(__lineptr)
-                ld      (hl),a
-                inc     hl
-                ld      (__lineptr),hl
-                ld      hl,__linelen
-                inc     (hl)
-                call    __putc
-                jp      __readline1
-__readline2:
-                cp      127
-                jr      nz, __readline3
-                ld      a,(__linelen)
-                or      a
-                jr      z,__readline1   ; nothing to delete
-                ld      hl,(__lineptr)
-                dec     hl
-                ld      (__lineptr),hl
-                ld      hl,__linelen
-                dec     (hl)
-                ld      a,8
-                call    __putc
-                ld      a,' '
-                call    __putc
-                ld      a,8
-                call    __putc
-                jp      __readline1
-__readline3:
+    ifndef SYS_MSX
+                ld      a,(__linemax)   ; CP/M 2.x returns as soon as the
+                cp      e               ; buffer is full, so swallow
+                jr      nz,__getline2   ; everything up to the Return,
+                push    ix              ; like CP/M 3 and MSX-DOS do.
+                ld      c,12
+                call    5
+                pop     ix
+                ld      a,l
+                cp      $30
+                jr      nc,__getline2
+__getline1:     call    __readkey
                 cp      13
-                jr      nz,__readline1
-                ld      hl,(__lineptr)
-                ld      (hl),0
-                ld      hl,__linebuf
-                ld      (__lineptr),hl
+                jr      nz,__getline1
+__getline2:
+    endif
                 ld      a,__buflen_default
                 ld      (__linemax),a
-                call    __newline
-                ret
+                jp      __newline
 
 __checkbreak:
                 push    ix

@@ -111,6 +111,11 @@ input cannot be converted to the desired data type (e.g. "xyz" for an
 simply be ignored and leave the variable untouched in Turbo Pascal 3.
 Use the {$i} compiler directive to handle these error cases gracefully.
 
+On CP/M and MSX, console input uses the line editor of the operating
+system (BDOS function 10), so the editing keys are those of the system.
+Ctrl-C at the start of a line ends the program, like Turbo Pascal 3 does
+in its default {$c+} mode. The {$c-} directive is not supported.
+
 ### File Operations
 
 Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file of`, or a `Text` file.
