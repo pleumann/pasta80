@@ -10,30 +10,27 @@ const
 
 var
   Map: array[0..1] of array[0..19] of array[0..31] of Byte;
-  This, Next, Cycle, Live, Color, Margin: Integer;
+  This, Next, Cycle, Live, Margin, CursorX, CursorY: Integer;
   Cell: string[2];
+  Cursor: string[2];
   C: Char;
+  Paused: Boolean;
 
 procedure Paint;
 var
-  X, Y: Integer;
+  X, Y, Color: Integer;
 begin
+  Color := 1 + (Cycle Mod 6);
   for Y := 0 to Height - 1 do
   begin
     GotoXY(Margin, 1 + Y);
     for X := 0 to Width - 1 do
-      if Map[This][Y][X] = 1 then
       begin
-        TextBackground(Color);
-        Write(Cell);
+        if Map[This][Y][X] = 1 then TextBackground(Color);
+        if (x = CursorX) and (y = CursorY) then Write(Cursor) else Write(Cell);
         TextBackground(Black);
-      end
-      else
-        Write(Cell);
+      end;
   end;
-
-  Inc(Color);
-  if (Color = 8) then Color := 1;
 end;
 
 function Alive(X,Y: Integer): Boolean;
@@ -79,15 +76,18 @@ begin
   if ScreenWidth = 32 then
   begin
     Cell := ' ';
+    Cursor := 'O';
     Margin := 1;
   end
   else
   begin
     Cell := '  ';
+    Cursor := '[]';
     Margin := 8;
   end;
 
   Live := 0; This := 0; Next := 1;
+  CursorX := Width div 2; CursorY := Height div 2;
 
   for Y := 0 to Height - 1 do
     for X := 0 to Width - 1 do
@@ -112,29 +112,40 @@ begin
   Randomize;
   Setup;
 
-  Color := 1;
+  Paused := False;
 
-  while not KeyPressed do
+  while True do
   begin
-    Inc(Cycle);
-    TextColor(1 + Cycle mod 6);
+    if (KeyPressed) then
+    case ReadKey of
+      'a': CursorX := (CursorX + Width - 1) mod Width;
+      's': CursorY := (CursorY + 1) mod Height;
+      'd': CursorX := (CursorX + 1) mod Width;
+      'w': CursorY := (CursorY + Height - 1) mod Height;
+      'p': Paused := not Paused;
+      't', ' ': Map[This][CursorY][CursorX] := 1 - Map[This][CursorY][CursorX];
+      'q': break;
+    end;
+
     Paint;
     TextBackground(White);
     TextColor(Black);
     GotoXY(Margin, 22);
 
-    if ScreenWidth = 32 then
-      Write(' Cycle: ', Cycle:3, ' Alive: ', Live:3, ' Key=Exit ')
+    if ScreenWidth < 40 then
+      Write(' C: ', Cycle:3, ' L: ', Live:3, ' wasd/p/t/q')
     else
-      Write(' Cycle: ', Cycle:5,'  Alive: ', Live:3, '  Press any key to exit. ':38);
+      Write(' Cycle: ', Cycle:5,'  Alive: ', Live:3, ' Keys: wasd/p/t/q ':38);
 
     TextBackground(Black);
     TextColor(White);
 
-    Think;
+    if not Paused then 
+    begin
+      Inc(Cycle);
+      Think;
+    end;
   end;
-
-  C := ReadKey;
 
   CursorOn;
 end.
