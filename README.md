@@ -93,20 +93,28 @@ To run the compiler just invoke the executable with the desired target and the n
 
 ### CP/M target
 
-The `--cpm` parameter compiles for CP/M. It's also the implicit default target, so the following two are synonymous:
+The `--cpm` parameter compiles for CP/M 2.2. It's also the implicit default target, so the following two are synonymous:
 
 ```bash
 pasta80 --cpm hello.pas     # Compiles hello.pas to hello.com
 pasta80 hello.pas           # Does exactly the same
 ```
 
-You can run the resulting `.com` files on a real CP/M machine or in a CP/M emulator. I recommend the excellent [tnylpo](https://gitlab.com/gbrein/tnylpo) (for which I provide binaries [here](https://github.com/pleumann/tnylpo/releases)). For programs that use VT52 control codes you have to start tnylpo in full-screen mode:
+Programs built with `--cpm` run on CP/M 2.2 and on CP/M 3. Like Turbo Pascal 3, they use the BIOS for console I/O, because the CP/M 2.2 BDOS loses keys when its console functions are mixed. `Delay` is a busy loop that assumes a 4 MHz Z80.
+
+The `--cpm3` parameter compiles for CP/M 3 (aka CP/M Plus) instead. Such programs need CP/M 3 and use its features: Console I/O goes through the BDOS, so `GET`, `PUT` and `SUBMIT` work with them, `ReadLn` uses the line editor of the system, and `Delay` uses the system's timer (BDOS function 141).
+
+The terminal is a VT52 by default. Use `--vt100` for a VT100 (ANSI) terminal, as found on the RC2014 and similar machines with a serial console. Colors, cursor visibility and inverse video then use the common ANSI/xterm extensions.
+
+You can run the resulting `.com` files on a real CP/M machine or in a CP/M emulator. I recommend the excellent [tnylpo](https://gitlab.com/gbrein/tnylpo) (for which I provide binaries [here](https://github.com/pleumann/tnylpo/releases)). For programs that use VT52 control codes you have to start tnylpo in full-screen mode. Programs that use VT100 control codes run in line mode, where your terminal interprets them:
 
 ```bash
 tnylpo hello                # Run in line-mode
 tnylpo -s -t @ hello        # Monochrome full-screen, wait when finished
 tnylpo -soy,4,0 -t @ hello  # Color full-screen, wait when finished
 ```
+
+Note that tnylpo runs at full host speed, so the `Delay` of `--cpm` programs is much too short there.
 
 | "Hello, World" in line mode  | "Hello, World" in full-screen |
 | :-------: | :----: |
@@ -207,6 +215,7 @@ address is $FFFF.
 | Target       | Start address (default) | Start address (range) | End address (default) | End address (max)        |
 | ------------ | :---------------------: | :-------------------: | :-------------------: | :----------------------: |
 | CP/M         | $0100                   | fixed                 | $DFFF                 | $FFFF                    |
+| CP/M 3       | $0100                   | fixed                 | $EFFF                 | $FFFF                    |
 | ZX 48K       | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF                    |
 | ZX 128K      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $BFFF w/ overlays |
 | ZX Next      | $8000                   | $6000-$FFFF           | $FFFF                 | $FFFF, $DFFF w/ overlays |
@@ -234,9 +243,12 @@ heap gets what remains between code and stack. Since the heap is limited to
 On CP/M, the available memory (the TPA) depends on the machine. It ends where
 the BDOS begins, which is the address stored at $0006. The default end address
 of $DFFF is a conservative choice that works on typical 64K CP/M 2.2 systems.
-A program checks the TPA when it starts and stops with "Not enough memory" if
-it ends below the program's end address. If your system has a larger TPA (CP/M 3,
-or most emulators), you can raise the end address to get more heap and stack:
+For `--cpm3` it is $EFFF, since banked CP/M 3 systems keep most of the BDOS in
+another bank (the Spectrum Next's TPA, for instance, ends at $F205). A program
+checks the TPA when it starts and stops with "Not enough memory" if it ends
+below the program's end address. If your system has a larger TPA (most
+emulators do), you can raise the end address to get more heap and stack. If it
+has a smaller one (an unbanked CP/M 3, for instance), you can lower it:
 
 ```bash
 pasta80 --end '$EFFF' examples/hello.pas
@@ -321,7 +333,7 @@ Overlay  5:  6527 bytes ($E000-$F97E) in bank  3
 
 Overlays are enabled by default and activate automatically when the first `overlay` procedure or function is encountered (assuming the target platform supports them). They are ignored for target platforms that do not support them (currently Spectrum 48K and Agon MOSlets). To disable overlays explicitly for any platform, use the `--no-ovr` command line parameter.
 
-Overlays reduce the resident memory available for code, heap and stack: it ends at $BFFF on the 128K and at $DFFF on the Next and Agon, instead of $FFFF. On CP/M, it ends 8K below the end address ($BFFF by default). If a program needs a lot of heap and its code fits into resident memory anyway, `--no-ovr` may be the better choice. Programs that don't use `overlay` at all are not affected.
+Overlays reduce the resident memory available for code, heap and stack: it ends at $BFFF on the 128K and at $DFFF on the Next and Agon, instead of $FFFF. On CP/M, it ends 8K below the end address ($BFFF by default, $CFFF for CP/M 3). If a program needs a lot of heap and its code fits into resident memory anyway, `--no-ovr` may be the better choice. Programs that don't use `overlay` at all are not affected.
 
 **Caution**: Overlays somewhat break the safety of the Pascal language. Be
 careful when using pointers or `var` parameters for passing data between
@@ -425,12 +437,14 @@ Some symbols are predefined to reflect the compiler itself, the current target p
 | `CPU_Z80N`| For targets that use a Z80N processor |
 | `CPU_EZ80`| For targets that use an eZ80 processor |
 | `SYS_AGON`| For the Agon Light/Console8 target |
-| `SYS_CPM` | For the CP/M target |
+| `SYS_CPM` | For the CP/M targets |
+| `SYS_CPM3` | For the CP/M 3 target |
 | `SYS_ZX` | For all ZX Spectrum targets |
 | `SYS_ZX48` | For the ZX Spectrum 48K target |
 | `SYS_ZX128`| For the ZX Spectrum 128K target |
 | `SYS_ZXNEXT`| For the ZX Spectrum Next target |
 | `OPT_PRINTER`| Reflects `--printer` switch usage |
+| `OPT_VT100`| Reflects `--vt100` switch usage |
 | `OPT_RELEASE`| Reflects `--release` switch usage |
 
 As a simple example, the following code prints the CPU type using

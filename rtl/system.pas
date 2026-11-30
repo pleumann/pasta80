@@ -164,7 +164,15 @@ end;
 (* Built-in: procedure Continue;                *)
 (* Built-in: procedure Exit;                    *)
 
+(* The Agon and VT100 terminals use ANSI colors, the others the ZX order. *)
 {$ifdef sys_agon}
+{$define rtl_ansi_colors}
+{$endif}
+{$ifdef opt_vt100}
+{$define rtl_ansi_colors}
+{$endif}
+
+{$ifdef rtl_ansi_colors}
 const
   Black   = 0;
   Blue    = 4;

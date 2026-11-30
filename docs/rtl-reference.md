@@ -9,7 +9,7 @@ This reference describes all constants, types, variables, procedures and functio
 | Tag | Platform |
 |-----|----------|
 | **[All]** | Included on every target platform. |
-| **[CPM]** | CP/M |
+| **[CPM]** | CP/M 2.2 and CP/M 3 (`--cpm` and `--cpm3`) |
 | **[ZX48]** | ZX Spectrum 48K, 128K and Next |
 | **[ZX128]** | ZX Spectrum 128K only |
 | **[ZXNext]** | ZX Spectrum Next only |
@@ -28,12 +28,12 @@ Note that * indicates "magic" symbols built into the compiler that are not defin
 | `MaxInt` | `Integer` | `32767` | [All] | Largest representable `Integer` value. |
 | `MinInt` | `Integer` | `-32768` | [All] | Smallest representable `Integer` value. |
 | `Black` | `Integer` | `0` | [All] | Color constant black. |
-| `Blue` | `Integer` | Depends | [All] | Color constant blue. CP/M and ZX: `1`; Agon: `4`. |
-| `Red` | `Integer` | Depends | [All] | Color constant red. CP/M and ZX: `2`; Agon: `1`. |
-| `Magenta` | `Integer` | Depends | [All] | Color constant magenta. CP/M and ZX: `3`; Agon: `5`. |
-| `Green` | `Integer` | Depends | [All] | Color constant green. CP/M and ZX: `4`; Agon: `2`. |
-| `Cyan` | `Integer` | Depends | [All] | Color constant cyan. CP/M and ZX: `5`; Agon: `6`. |
-| `Yellow` | `Integer` | Depends | [All] | Color constant yellow. CP/M and ZX: `6`; Agon: `3`. |
+| `Blue` | `Integer` | Depends | [All] | Color constant blue. CP/M (VT52) and ZX: `1`; Agon and CP/M (VT100): `4`. |
+| `Red` | `Integer` | Depends | [All] | Color constant red. CP/M (VT52) and ZX: `2`; Agon and CP/M (VT100): `1`. |
+| `Magenta` | `Integer` | Depends | [All] | Color constant magenta. CP/M (VT52) and ZX: `3`; Agon and CP/M (VT100): `5`. |
+| `Green` | `Integer` | Depends | [All] | Color constant green. CP/M (VT52) and ZX: `4`; Agon and CP/M (VT100): `2`. |
+| `Cyan` | `Integer` | Depends | [All] | Color constant cyan. CP/M (VT52) and ZX: `5`; Agon and CP/M (VT100): `6`. |
+| `Yellow` | `Integer` | Depends | [All] | Color constant yellow. CP/M (VT52) and ZX: `6`; Agon and CP/M (VT100): `3`. |
 | `White` | `Integer` | `7` | [All] | Color constant white. |
 | `LineBreak` | `String` | Depends | [All] | Line-break convention. ZX: `#13`; CP/M and Agon: `#13#10`. |
 
@@ -110,6 +110,12 @@ input cannot be converted to the desired data type (e.g. "xyz" for an
 simply be ignored and leave the variable untouched in Turbo Pascal 3.
 Use the {$i} compiler directive to handle these error cases gracefully.
 
+On CP/M 3, console input uses the line editor of the system (BDOS function
+10), so the editing keys are those of the system. On CP/M 2.2, `ReadLn`
+has its own line editor that reads through the BIOS, like Turbo Pascal 3:
+Backspace and Delete remove the last character, Ctrl-C ends the program
+(anywhere in the line), and input beyond the buffer size is ignored.
+
 ### File Operations
 
 Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file of`, or a `Text` file.
@@ -173,7 +179,7 @@ Note: Unless noted otherwise, `F` can be either an untyped `File`, a typed `file
 
 | Signature | Platform | Description |
 |-----------|----------|-------------|
-| `Delay(Duration: Integer)` | [ZX48] [CPM] [Agon] | Waits approximately `Duration` milliseconds. On the ZX Spectrum the resolution is a multiple of 20 ms (50 Hz interrupt). On the Agon approximately 17 ms (60 Hz refresh). Does not work when interrupts are disabled. |
+| `Delay(Duration: Integer)` | [ZX48] [CPM] [Agon] | Waits approximately `Duration` milliseconds. On the ZX Spectrum the resolution is a multiple of 20 ms (50 Hz interrupt). On the Agon approximately 17 ms (60 Hz refresh). Does not work when interrupts are disabled. On CP/M 3 the resolution is 20 ms (BDOS function 141). On CP/M 2.2 it is a busy loop that assumes a 4 MHz Z80, like in Turbo Pascal 3. |
 
 ### Memory Management (ZX Spectrum 128K / Next)
 
@@ -375,7 +381,7 @@ These identifiers are part of the run-time infrastructure. They may be visible i
 | `CheckStack` | [All] | Checks for stack overflow. Inserted automatically by the compiler at the start of every procedure/function when `{$k+}` is active. |
 | `BDosThrow` | [All] | Checks `LastError` and terminates the program with an error message if the value is non-zero. Inserted automatically by the compiler after file operations in `{$i+}` mode. |
 | `BDosCatch(Func: Byte; Param: Integer)` | [CPM] | Executes a BDOS call and stores a non-zero return value in `LastError`. |
-| `ConOut(C: Char)` | [CPM] [Agon] | Sends character `C` directly to the console driver (BDOS call 2 / VDP). |
+| `ConOut(C: Char)` | [CPM] [Agon] | Sends character `C` directly to the console driver (BIOS CONOUT on CP/M 2.2, BDOS call 2 on CP/M 3, VDP on Agon). |
 | `MOSAPISeek(var R: Registers): Byte` | [Agon] | Specialised variant of the MOS API call for seek operations. |
 | `MOSAPIOSCLI(I: Integer): Byte` | [Agon] | Passes a command line to MOS for execution. Used by `Exec`, which stores the result in `DosExitCode`. |
 

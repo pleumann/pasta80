@@ -2,8 +2,9 @@
 (* === BDOS console, keyboard, command line and files ================== *)
 (* ===================================================================== *)
 
-(* Everything that only relies on the CP/M 2.2 BDOS interface, so it can be
-   shared by all CP/M-compatible platforms. *)
+(* Everything that only relies on the CP/M 2.2 BDOS interface (plus the
+   BIOS console functions), so it can be shared by all CP/M-compatible
+   platforms. *)
 
 {$l bdos.asm    }
 
@@ -23,6 +24,16 @@ procedure ConOut(C: Char); register;        external '__conout';
 (* --- Keyboard support ----------------------------------------------------- *)
 (* -------------------------------------------------------------------------- *)
 
+(* The CP/M 2.2 BDOS keeps a key that function 11 (or console output, when
+   checking for Ctrl-S) has seen in a buffer of its own, which function 6
+   bypasses. Mixing them loses keys. So on CP/M 2.2 the console goes through
+   the BIOS only, like in Turbo Pascal 3, which never fills that buffer, and
+   BDOS function 10 (ReadLn) sees the same keys as KeyPressed and ReadKey.
+   CP/M 3's function 6 does respect the buffer, so there we stay with the
+   BDOS, where GET, PUT and SUBMIT can see us. *)
+
+{$ifdef SYS_CPM3}
+
 (**
  * Returns True if a key has been pressed (and can be queried using the
  * ReadKey function), False if not.
@@ -34,14 +45,33 @@ end;
 
 (**
  * Reads a key press and returns the corresponding ASCII character. Does
- * echo the character to the screen. Waits for a key press, if necessary,
- * so use KeyPressed first if you don't want your program to be delayed.
+ * not echo the character to the screen. Waits for a key press, if
+ * necessary, so use KeyPressed first if you don't want your program to be
+ * delayed.
  *)
-function ReadKey: CHar;
+function ReadKey: Char;
 begin
   repeat until KeyPressed;
   ReadKey := Chr(BDOS(6, 255));
 end;
+
+{$else}
+
+(**
+ * Returns True if a key has been pressed (and can be queried using the
+ * ReadKey function), False if not.
+ *)
+function KeyPressed: Boolean; register;    external '__keypressed';
+
+(**
+ * Reads a key press and returns the corresponding ASCII character. Does
+ * not echo the character to the screen. Waits for a key press, if
+ * necessary, so use KeyPressed first if you don't want your program to be
+ * delayed.
+ *)
+function ReadKey: Char; register;          external '__readkey';
+
+{$endif}
 
 (* -------------------------------------------------------------------------- *)
 (* --- Command-line parameters ---------------------------------------------- *)

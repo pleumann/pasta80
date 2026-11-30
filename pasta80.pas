@@ -711,9 +711,10 @@ end;
 
 type
   (**
-   * The three platforms we currently support.
+   * The platforms we currently support. --cpm is CP/M 2.2, which runs on
+   * CP/M 3, too. --cpm3 needs CP/M 3 and uses its features.
    *)
-  TBinaryType = (btCPM, btZX, btZX128, btZXN, btAgon);
+  TBinaryType = (btCPM, btCPM3, btZX, btZX128, btZXN, btAgon);
 
   (**
    * The possible output formats.
@@ -733,13 +734,14 @@ const
    * Default start addresses per platform.
    *)
   DefaultOrigins: array[TBinaryType] of Integer = (
-    $0100, $8000, $8000, $8000, $0000
+    $0100, $0100, $8000, $8000, $8000, $0000
   );
 
   (**
    * Valid start addresses per platform.
    *)
   OriginRanges: array[TBinaryType] of TAddrRange = (
+    (Min: $0100; Max: $0100),
     (Min: $0100; Max: $0100),
     (Min: $6000; Max: $FFFF),
     (Min: $6000; Max: $FFFF),
@@ -750,10 +752,11 @@ const
   (**
    * Default end addresses (inclusive, top of stack) per platform. On CP/M this
    * is a conservative guess, so users may go above it. The program checks the
-   * actual TPA when it starts.
+   * actual TPA when it starts. Banked CP/M 3 systems have a larger TPA than
+   * CP/M 2.2 (the Next's ends at $F205, tnylpo's at $FEF4).
    *)
   DefaultLimits: array[TBinaryType] of Integer = (
-    $DFFF, $FFFF, $FFFF, $FFFF, $FFFF
+    $DFFF, $EFFF, $FFFF, $FFFF, $FFFF, $FFFF
   );
 
   (**
@@ -761,7 +764,7 @@ const
    * overlay window sits at the top of memory.
    *)
   OverlayLimits: array[TBinaryType] of Integer = (
-    $FFFF, $FFFF, $BFFF, $DFFF, $DFFF
+    $FFFF, $FFFF, $FFFF, $BFFF, $DFFF, $DFFF
   );
 
   (**
@@ -797,6 +800,11 @@ var
   Release: Boolean = False;
   KeepInt: Boolean = False;
   UsePrinter: Boolean = False;
+
+  (**
+   * Whether the CP/M terminal is a VT100 (ANSI) instead of a VT52.
+   *)
+  UseVT100: Boolean = False;
 
   (**
    * The BASIC loader to put in front of the code on the ZX targets, set by
@@ -1340,7 +1348,7 @@ const
  *)
 function UsesFileOverlays: Boolean;
 begin
-  UsesFileOverlays := Binary = btCPM;
+  UsesFileOverlays := Binary in [btCPM, btCPM3];
 end;
 
 (**
@@ -1959,7 +1967,7 @@ begin
   SuccFunc := RegisterMagic(scFunc, 'Succ');
   RandomFunc := RegisterMagic(scFunc, 'Random');
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btCPM3] then
   begin
     BDosFunc := RegisterMagic(scFunc, 'Bdos');
     BDosHLFunc := RegisterMagic(scFunc, 'BdosHL');
@@ -3383,9 +3391,11 @@ begin
                 EmitI('device AGON');
               end;
 
-    btCPM:    begin
+    btCPM,
+    btCPM3:   begin
                 SetDefine('CPU_Z80', True);
                 SetDefine('SYS_CPM', True);
+                if Binary = btCPM3 then SetDefine('SYS_CPM3', True);
                 EmitI('device NOSLOT64K');
               end;
 
@@ -3418,6 +3428,7 @@ begin
    * it for their own purposes. *)
 
   if UsePrinter then SetDefine('OPT_PRINTER', True);
+  if UseVT100 then SetDefine('OPT_VT100', True);
   if Release then SetDefine('OPT_RELEASE', True);
 
   EmitI('org $' + IntToHex(GetOrigin, 4));
@@ -3576,7 +3587,7 @@ begin
     EmitI('db ' + IntToStr(CurrentOverlay));
   end;
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btCPM3] then
   begin
     (* The overlays have already been saved, see ParseFileOverlay. *)
     EmitI('savebin "' + BinFile + '",$0100,TEXT_END-$0100');
@@ -8339,7 +8350,8 @@ function SupportsOverlays(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
     btAgon,
-    btCPM:    SupportsOverlays := Format = tfBinary;
+    btCPM,
+    btCPM3:   SupportsOverlays := Format = tfBinary;
     btZX:     SupportsOverlays := False;
     btZX128,
     btZXN:    SupportsOverlays := True;
@@ -8781,7 +8793,7 @@ begin
 
   SetLibrary(HomeDir + '/rtl/helpers.lua');
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btCPM3] then
     OpenInput(HomeDir + '/rtl/cpm.pas')
   else if Binary = btZX then
     OpenInput(HomeDir + '/rtl/zx.pas')
@@ -8927,7 +8939,7 @@ begin
 
   AsmFile := ChangeExt(SrcFile, '.z80');
 
-  if Binary = btCPM then
+  if Binary in [btCPM, btCPM3] then
     // Shorten to 8.3 for CP/M. SrcFile is absolute, so this is safe.
     BinFile := ParentDir(SrcFile) + '/' + Copy(NameOnly(ChangeExt(SrcFile, '')), 1, 8) + '.com'
   else if Format in [tfBinary, tfPlus3Dos, tfMOSlet] then
@@ -9013,7 +9025,7 @@ const
   (**
    * Printable names of supported platforms. Must be aligned with TBinaryType.
    *)
-  BinaryStr: array[TBinaryType] of String = ('CP/M', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon');
+  BinaryStr: array[TBinaryType] of String = ('CP/M 2.2', 'CP/M 3.0', 'ZX 48K', 'ZX 128K', 'ZX Next', 'Agon');
 
   (**
    * Printable names of supported formats. Must be aligned with TTargetFormat.
@@ -9024,6 +9036,11 @@ const
    * Yes/no strings. Why is this here and not in the IDE sestion?
    *)
   YesNoStr: array[Boolean] of String = ('No ', 'Yes');
+
+  (**
+   * Names of the CP/M terminals, indexed by UseVT100.
+   *)
+  TerminalStr: array[Boolean] of String = ('VT52 ', 'VT100');
 
 var
   MainFile, WorkFile: String;
@@ -9076,7 +9093,8 @@ function SupportsFormat(Binary: TBinaryType; Format: TTargetFormat): Boolean;
 begin
   case Binary of
     btAgon:   SupportsFormat := Format in [tfBinary, tfMosLet];
-    btCPM:    SupportsFormat := Format = tfBinary;
+    btCPM,
+    btCPM3:   SupportsFormat := Format = tfBinary;
     btZX,
     btZX128:  SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfSnapshot];
     btZXN:    SupportsFormat := Format in [tfBinary, tfPlus3Dos, tfTape, tfRunDir];
@@ -9187,9 +9205,11 @@ var
 begin
   if Length(BinFile) <> 0 then
   begin
-    if Binary = btCPM then
+    if Binary in [btCPM, btCPM3] then
     begin
-      if Shift then
+      (* tnylpo's full-screen mode emulates a VT52. In line mode, VT100 codes
+         go straight to the host's terminal, which understands them. *)
+      if Shift and not UseVT100 then
         Args := '-soy -t @'
       else
         Args := '';
@@ -9537,6 +9557,8 @@ begin
 
     WriteLn(TermStr('Target ~machine     : '), BinaryStr[Binary]);
     WriteLn(TermStr('Output ~format      : '), FormatStr[Format]);
+    if Binary in [btCPM, btCPM3] then
+      WriteLn(TermStr('~Terminal type      : '), TerminalStr[UseVT100]);
     WriteLn;
     WriteLn(TermStr('~Peephole optimizer : '), YesNoStr[Optimize]);
     WriteLn(TermStr('~Dependency analysis: '), YesNoStr[SmartLink]);
@@ -9576,6 +9598,7 @@ begin
              until SupportsFormat(Binary, Format);
              FixAddresses;
            end;
+      't': if Binary in [btCPM, btCPM3] then UseVT100 := not UseVT100;
       'p': Optimize := not Optimize;
       'd': SmartLink := not SmartLink;
       'r': Release := not Release;
@@ -9684,7 +9707,7 @@ const
    * The output format to use for each target platform.
    *)
   FormatUsed: array[btCPM .. btAgon] of TTargetFormat = (
-    tfBinary, tfTape, tfTape, tfTape, tfBinary
+    tfBinary, tfBinary, tfTape, tfTape, tfTape, tfBinary
   );
 
   (**
@@ -9698,14 +9721,14 @@ const
    * The loader to use for the errors.pas test suite per platform.
    *)
   LoaderUsed: array[btCPM .. btAgon] of String = (
-    '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt'
+    '', '', '', 'errors128.bas', 'errorsnext.bas', 'agonerrs.txt'
   );
 
   (**
    * The total number of expected tests per platform. Adjust for new tests.
    *)
   TotalTests: array[btCPM .. btAgon] of Integer = (
-    1937, 0, 1744, 1938, 1944
+    1937, 0, 0, 1744, 1938, 1944
   );
 
   (**
@@ -9925,7 +9948,8 @@ begin
     WriteLn('  pasta80 { <option> } <input>');
     WriteLn;
     WriteLn('Options:');
-    WriteLn('  --cpm          sets target to CP/M (default)');
+    WriteLn('  --cpm          sets target to CP/M 2.2 and later (default)');
+    WriteLn('  --cpm3         sets target to CP/M 3 (aka CP/M Plus)');
     WriteLn('  --[zx]48       sets target to ZX Spectrum 48K');
     WriteLn('  --[zx]128      sets target to ZX Spectrum 128K');
     WriteLn('  --[zx]next     sets target to ZX Spectrum Next');
@@ -9945,6 +9969,8 @@ begin
     WriteLn('  --release      ignores assertions and breakpoints');
     WriteLn('  --keep[int]    keeps intermediate assembly files');
     WriteLn('  --printer      redirects screen output to printer');
+    WriteLn('  --vt52         uses VT52 terminal control codes (CP/M, default)');
+    WriteLn('  --vt100        uses VT100/ANSI terminal control codes (CP/M)');
     WriteLn;
     WriteLn('  --[no-]opt     controls peephole optimizations (on by default)');
     WriteLn('  --[no-]dep     controls dependency analysis (on by default)');
@@ -9967,6 +9993,8 @@ begin
   begin
     if SrcFile = '--cpm' then
       Binary := btCPM
+    else if SrcFile = '--cpm3' then
+      Binary := btCPM3
     else if (SrcFile = '--zx48') or (SrcFile = '--48') then
       Binary := btZX
     else if (SrcFile = '--zx128') or (SrcFile = '--128') then
@@ -9999,6 +10027,8 @@ begin
       KeepInt := True
     else if SrcFile = '--printer' then
       UsePrinter := True
+    else if (SrcFile = '--vt52') or (SrcFile = '--vt100') then
+      UseVT100 := SrcFile = '--vt100'
     else if SrcFile = '--loader' then
     begin
       I := I + 1;
@@ -10066,12 +10096,19 @@ begin
       Error('Loader must be a BASIC program with +3DOS header.');
   end;
 
+  if UseVT100 and not (Binary in [btCPM, btCPM3]) then
+    Error('VT100 terminal not supported by ' + BinaryStr[Binary] + '.');
+
   (* Target and format are known only now, since options come in any order.
      Overlays aren't known yet, they are checked again when compiling. *)
   CheckAddresses;
 
   if Tests and (Binary = btZX) then
     Error('Tests too large for 48K Spectrum. Please use 128K instead.');
+
+  (* tnylpo, our CP/M emulator, is a CP/M 2.2. *)
+  if Tests and (Binary = btCPM3) then
+    Error('Tests not available for CP/M 3. Please use CP/M instead.');
 
   if Ide then
   begin
