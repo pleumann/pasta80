@@ -10,452 +10,453 @@ uses Crt;
 {$i ui.pas}
 
 var
-  tickPlanet, tickFleet, promptMode, sendSource, sendDest, gameWinner: Integer;
-  tickOdd: Boolean;
+  TickPlanet, TickFleet, PromptMode, SendSource, SendDest, GameWinner: Integer;
+  TickOdd: Boolean;
 
-procedure selectPlanet(arg: String);
+procedure SelectPlanet(Arg: String);
 var
-  n, err, oldSelected: Integer;
+  N, Err, OldSelected: Integer;
 begin
-  arg := TrimStr(arg);
-  if arg = '' then
+  Arg := TrimStr(Arg);
+  if Arg = '' then
   begin
-    showMessage('');
+    ShowMessage('');
     Exit;
   end;
-  Val(arg, n, err);
-  if (err <> 0) or (n < 1) or (n > PlanetCount) then
-    showMessage('Invalid planet (1-' + Int2Str(PlanetCount) + ')')
+  Val(Arg, N, Err);
+  if (Err <> 0) or (N < 1) or (N > PlanetCount) then
+    ShowMessage('Invalid planet (1-' + Int2Str(PlanetCount) + ')')
   else
   begin
-    oldSelected := selectedPlanet;
-    selectedPlanet := n;
-    UpdatePlanet(n);
-    if oldSelected <> n then
-      restorePlanet(oldSelected, 0);
-    restorePlanet(n, 0);
-    renderPlanetDetails(n);
-    showMessage('Selected planet ' + Int2Str(n));
+    OldSelected := SelectedPlanet;
+    SelectedPlanet := N;
+    UpdatePlanet(N);
+    if OldSelected <> N then
+      RestorePlanet(OldSelected, 0);
+    RestorePlanet(N, 0);
+    RenderPlanetDetails(N);
+    ShowMessage('Selected planet ' + Int2Str(N));
   end;
 end;
 
-procedure startSendCommand;
+procedure StartSendCommand;
 begin
-  if Planets[selectedPlanet].owner = 1 then
+  if Planets[SelectedPlanet].Owner = 1 then
   begin
-    sendSource := selectedPlanet;
-    sendDest := 0;
-    promptMode := 2;
-    startPrompt('Target planet: ');
+    SendSource := SelectedPlanet;
+    SendDest := 0;
+    PromptMode := 2;
+    StartPrompt('Target planet: ');
   end
   else
   begin
-    sendSource := 0;
-    sendDest := selectedPlanet;
-    promptMode := 2;
-    startPrompt('Source planet: ');
+    SendSource := 0;
+    SendDest := SelectedPlanet;
+    PromptMode := 2;
+    StartPrompt('Source planet: ');
   end;
 end;
 
-procedure handleSendPlanet(arg: String);
+procedure HandleSendPlanet(Arg: String);
 var
-  n, err: Integer;
+  N, Err: Integer;
 begin
-  arg := TrimStr(arg);
-  if arg = '' then
+  Arg := TrimStr(Arg);
+  if Arg = '' then
   begin
-    showMessage('');
+    ShowMessage('');
     Exit;
   end;
-  Val(arg, n, err);
-  if (err <> 0) or (n < 1) or (n > PlanetCount) then
+  Val(Arg, N, Err);
+  if (Err <> 0) or (N < 1) or (N > PlanetCount) then
   begin
-    showMessage('Invalid planet (1-' + Int2Str(PlanetCount) + ')');
+    ShowMessage('Invalid planet (1-' + Int2Str(PlanetCount) + ')');
     Exit;
   end;
 
-  if sendSource <> 0 then
+  if SendSource <> 0 then
   begin
-    if n = sendSource then
+    if N = SendSource then
     begin
-      showMessage('Cannot send to same planet');
+      ShowMessage('Cannot send to same planet');
       Exit;
     end;
-    sendDest := n;
+    SendDest := N;
   end
   else
   begin
-    if Planets[n].owner <> 1 then
+    if Planets[N].Owner <> 1 then
     begin
-      showMessage('Not your planet');
+      ShowMessage('Not your planet');
       Exit;
     end;
-    sendSource := n;
+    SendSource := N;
   end;
 
-  UpdatePlanet(sendSource);
-  if Planets[sendSource].ships < 1 then
+  UpdatePlanet(SendSource);
+  if Planets[SendSource].Ships < 1 then
   begin
-    showMessage('No ships on planet #' + Int2Str(sendSource));
+    ShowMessage('No ships on planet #' + Int2Str(SendSource));
     Exit;
   end;
-  promptMode := 3;
-  startPrompt('Ships [' + Real2Str(Int(Planets[sendSource].ships)) + ']: ');
+  PromptMode := 3;
+  StartPrompt('Ships [' + Real2Str(Int(Planets[SendSource].Ships)) + ']: ');
 end;
 
-procedure handleSendCount(arg: String);
+procedure HandleSendCount(Arg: String);
 var
-  count: Real;
-  err, slot: Integer;
+  Count: Real;
+  Err, Slot: Integer;
 begin
-  arg := TrimStr(arg);
-  UpdatePlanet(sendSource);
-  if Planets[sendSource].owner <> 1 then
-    showMessage('Source planet lost')
-  else if Planets[sendSource].ships < 1 then
-    showMessage('No ships on planet #' + Int2Str(sendSource))
+  Arg := TrimStr(Arg);
+  UpdatePlanet(SendSource);
+  if Planets[SendSource].Owner <> 1 then
+    ShowMessage('Source planet lost')
+  else if Planets[SendSource].Ships < 1 then
+    ShowMessage('No ships on planet #' + Int2Str(SendSource))
   else
   begin
-    if arg = '' then
+    if Arg = '' then
     begin
-      count := Int(Planets[sendSource].ships);
-      err := 0;
+      Count := Int(Planets[SendSource].Ships);
+      Err := 0;
     end
     else
     begin
-      Val(arg, count, err);
-      count := Int(count);
+      Val(Arg, Count, Err);
+      Count := Int(Count);
     end;
-    if (err <> 0) or (count < 1) or (count > Int(Planets[sendSource].ships)) then
-      showMessage('Invalid ship count')
+    if (Err <> 0) or (Count < 1) or (Count > Int(Planets[SendSource].Ships)) then
+      ShowMessage('Invalid ship count')
     else
     begin
-      slot := LaunchFleet(sendSource, sendDest, count);
-      if slot = 0 then
-        showMessage('Hyperspace traffic jam!')
+      Slot := LaunchFleet(SendSource, SendDest, Count);
+      if Slot = 0 then
+        ShowMessage('Hyperspace traffic jam!')
       else
       begin
-        if selectedPlanet = sendSource then
-          renderPlanetShips(selectedPlanet);
-        showColoredMessage('Sent ' + Real2Str(count) + ' #' + Int2Str(sendSource) + '->#' + Int2Str(sendDest) + ' (' + Real2Str(fleets[slot].enter - currentTime) + 'd)', 1);
+        if SelectedPlanet = SendSource then
+          RenderPlanetShips(SelectedPlanet);
+        ShowColoredMessage('Sent ' + Real2Str(Count) + ' #' + Int2Str(SendSource) + '->#' + Int2Str(SendDest) + ' (' + Real2Str(Fleets[Slot].Enter - CurrentTime) + 'd)', 1);
       end;
     end;
   end;
 end;
 
-procedure tickPlanetStep;
+procedure TickPlanetStep;
 var
-  launchedFrom: Integer;
-  oldShips, newShips: String;
+  LaunchedFrom: Integer;
+  OldShips, NewShips: String;
 begin
-  if (tickPlanet = selectedPlanet) and ((Planets[tickPlanet].owner = 1) or (difficulty = 0)) then
+  if (TickPlanet = SelectedPlanet) and ((Planets[TickPlanet].Owner = 1) or (Difficulty = 0)) then
   begin
-    oldShips := Real2Str(Planets[tickPlanet].ships);
-    UpdatePlanet(tickPlanet);
-    newShips := Real2Str(Planets[tickPlanet].ships);
-    if newShips <> oldShips then
-      renderPlanetShips(tickPlanet);
+    OldShips := Real2Str(Planets[TickPlanet].Ships);
+    UpdatePlanet(TickPlanet);
+    NewShips := Real2Str(Planets[TickPlanet].Ships);
+    if NewShips <> OldShips then
+      RenderPlanetShips(TickPlanet);
   end
   else
-    UpdatePlanet(tickPlanet);
-  tickPlanet := tickPlanet + 1;
-  if tickPlanet > PlanetCount then
-    tickPlanet := 1;
+    UpdatePlanet(TickPlanet);
+  TickPlanet := TickPlanet + 1;
+  if TickPlanet > PlanetCount then
+    TickPlanet := 1;
 
-  TickAI(launchedFrom);
-  if launchedFrom = selectedPlanet then
-    renderPlanetShips(selectedPlanet);
-  renderStardate;
+  TickAI(LaunchedFrom);
+  if LaunchedFrom = SelectedPlanet then
+    RenderPlanetShips(SelectedPlanet);
+  RenderStardate;
 end;
 
-function ownerCode(ownerId: Integer): Char;
+function OwnerCode(OwnerId: Integer): Char;
 begin
-  case ownerId of
-    1: ownerCode := 'P';
-    2: ownerCode := 'C';
+  case OwnerId of
+    1: OwnerCode := 'P';
+    2: OwnerCode := 'C';
   else
-    ownerCode := 'N';
+    OwnerCode := 'N';
   end;
 end;
 
-procedure checkFleetSensors(slot: Integer);
+procedure CheckFleetSensors(Slot: Integer);
 const
   SpotRange = 100.0;
   ScanRange = 50.0;
 var
-  dst: Integer;
-  rem: Real;
+  Dst: Integer;
+  Rem: Real;
 begin
-  dst := fleets[slot].destination;
-  if ((fleets[slot].owner = 1) and (planets[dst].owner = 2)) or
-     ((fleets[slot].owner <> 1) and (planets[dst].owner = 1)) then
+  Dst := Fleets[Slot].Destination;
+  if ((Fleets[Slot].Owner = 1) and (Planets[Dst].Owner = 2)) or
+     ((Fleets[Slot].Owner <> 1) and (Planets[Dst].Owner = 1)) then
   begin
-    rem := fleets[slot].enter - currentTime;
-    if (fleets[slot].state < 2) and (rem <= ScanRange) then
+    Rem := Fleets[Slot].Enter - CurrentTime;
+    if (Fleets[Slot].State < 2) and (Rem <= ScanRange) then
     begin
-      fleets[slot].state := 2;
-      if fleets[slot].owner <> 1 then
+      Fleets[Slot].State := 2;
+      if Fleets[Slot].Owner <> 1 then
       begin
-        showColoredMessage('Incoming fleet (' + Real2Str(fleets[slot].ships) + ') at #' + Int2Str(dst), fleets[slot].owner);
-        drawFleet(slot);
+        ShowColoredMessage('Incoming fleet (' + Real2Str(Fleets[Slot].Ships) + ') at #' + Int2Str(Dst), Fleets[Slot].Owner);
+        DrawFleet(Slot);
       end;
     end
-    else if (fleets[slot].state = 0) and (rem <= SpotRange) then
+    else if (Fleets[Slot].State = 0) and (Rem <= SpotRange) then
     begin
-      fleets[slot].state := 1;
-      if fleets[slot].owner <> 1 then
-        showColoredMessage('Incoming fleet at #' + Int2Str(dst), fleets[slot].owner);
+      Fleets[Slot].State := 1;
+      if Fleets[Slot].Owner <> 1 then
+        ShowColoredMessage('Incoming fleet at #' + Int2Str(Dst), Fleets[Slot].Owner);
     end;
   end
-  else if fleets[slot].state >= 1 then
+  else if Fleets[Slot].State >= 1 then
   begin
-    if (fleets[slot].owner <> 1) and (difficulty > 0) then
+    if (Fleets[Slot].Owner <> 1) and (Difficulty > 0) then
     begin
-      eraseFleet(slot);
-      fleets[slot].sx := 0;
-      fleets[slot].sy := 0;
+      EraseFleet(Slot);
+      Fleets[Slot].SX := 0;
+      Fleets[Slot].SY := 0;
     end;
-    fleets[slot].state := 0;
+    Fleets[Slot].State := 0;
   end;
-  if (fleets[slot].owner = 1) or (difficulty = 0) or (fleets[slot].state >= 1) then
-    updateFleetPos(slot);
+  if (Fleets[Slot].Owner = 1) or (Difficulty = 0) or (Fleets[Slot].State >= 1) then
+    UpdateFleetPos(Slot);
 end;
 
-procedure tickFleetStep;
+procedure TickFleetStep;
 var
-  dst, attOwner, winner: Integer;
-  finished, captured, wasHostile, playerInvolved: Boolean;
+  Dst, AttOwner, Winner: Integer;
+  Finished, Captured, WasHostile, PlayerInvolved: Boolean;
 begin
-  if fleetCount = 0 then
+  if FleetCount = 0 then
     Exit;
-  if tickFleet > fleetCount then
-    tickFleet := 1;
-  if currentTime >= fleets[tickFleet].enter then
+  if TickFleet > FleetCount then
+    TickFleet := 1;
+  if CurrentTime >= Fleets[TickFleet].Enter then
   begin
-    dst := fleets[tickFleet].destination;
-    attOwner := fleets[tickFleet].owner;
-    wasHostile := attOwner <> planets[dst].owner;
-    playerInvolved := (attOwner = 1) or (planets[dst].owner = 1);
-    if fleets[tickFleet].state < 3 then
+    Dst := Fleets[TickFleet].Destination;
+    AttOwner := Fleets[TickFleet].Owner;
+    WasHostile := AttOwner <> Planets[Dst].Owner;
+    PlayerInvolved := (AttOwner = 1) or (Planets[Dst].Owner = 1);
+    if Fleets[TickFleet].State < 3 then
     begin
-      eraseFleet(tickFleet);
-      fleets[tickFleet].sx := 0;
-      fleets[tickFleet].sy := 0;
-      fleets[tickFleet].state := 3;
+      EraseFleet(TickFleet);
+      Fleets[TickFleet].SX := 0;
+      Fleets[TickFleet].SY := 0;
+      Fleets[TickFleet].State := 3;
     end;
-    StepFleetArrival(tickFleet, finished, captured);
-    if not finished then
+    StepFleetArrival(TickFleet, Finished, Captured);
+    if not Finished then
     begin
-      if dst = selectedPlanet then
-        renderPlanetShips(dst);
-      if playerInvolved then
-        showStatus('#' + Int2Str(dst) + ' battle: ' + ownerCode(attOwner) + ' ' + Real2Str(fleets[tickFleet].ships) + ' vs ' + ownerCode(planets[dst].owner) + ' ' + Real2Str(planets[dst].ships), attOwner);
-      tickFleet := tickFleet + 1;
+      if Dst = SelectedPlanet then
+        RenderPlanetShips(Dst);
+      if PlayerInvolved then
+        ShowStatus('#' + Int2Str(Dst) + ' battle: ' + OwnerCode(AttOwner) + ' ' + Real2Str(Fleets[TickFleet].Ships) + ' vs ' + OwnerCode(Planets[Dst].Owner) + ' ' + Real2Str(Planets[Dst].Ships), AttOwner);
+      TickFleet := TickFleet + 1;
     end
     else
     begin
-      if captured then
-        restorePlanet(dst, 0);
-      if dst = selectedPlanet then
+      if Captured then
+        RestorePlanet(Dst, 0);
+      if Dst = SelectedPlanet then
       begin
-        if captured then
-          renderPlanetDetails(dst)
+        if Captured then
+          RenderPlanetDetails(Dst)
         else
-          renderPlanetShips(dst);
+          RenderPlanetShips(Dst);
       end;
-      if captured then
-        showColoredMessage('#' + Int2Str(dst) + ' captured by ' + planets[dst].ownerName, planets[dst].owner)
-      else if wasHostile and playerInvolved then
-        showColoredMessage('#' + Int2Str(dst) + ' held (' + Real2Str(planets[dst].ships) + ' left)', planets[dst].owner)
-      else if (not wasHostile) and (attOwner = 1) then
-        showColoredMessage('Fleet arrived at #' + Int2Str(dst), 1);
-      if gameWinner = 0 then
+      if Captured then
+        ShowColoredMessage('#' + Int2Str(Dst) + ' captured by ' + Planets[Dst].OwnerName, Planets[Dst].Owner)
+      else if WasHostile and PlayerInvolved then
+        ShowColoredMessage('#' + Int2Str(Dst) + ' held (' + Real2Str(Planets[Dst].Ships) + ' left)', Planets[Dst].Owner)
+      else if (not WasHostile) and (AttOwner = 1) then
+        ShowColoredMessage('Fleet arrived at #' + Int2Str(Dst), 1);
+      if GameWinner = 0 then
       begin
-        winner := checkWinner;
-        if winner > 0 then
+        Winner := CheckWinner;
+        if Winner > 0 then
         begin
-          gameWinner := winner;
-          case winner of
-            1: showColoredMessage('Victory! All enemy forces defeated.', 1);
-            2: showColoredMessage('Defeat! All your forces were lost.', 2);
+          GameWinner := Winner;
+          case Winner of
+            1: ShowColoredMessage('Victory! All enemy forces defeated.', 1);
+            2: ShowColoredMessage('Defeat! All your forces were lost.', 2);
           else
-            showMessage('Draw! Both empires destroyed.');
+            ShowMessage('Draw! Both empires destroyed.');
           end;
-          showMessage('Press R to restart or Q to quit.');
+          ShowMessage('Press R to restart or Q to quit.');
         end;
       end;
     end;
   end
   else
   begin
-    checkFleetSensors(tickFleet);
-    tickFleet := tickFleet + 1;
+    CheckFleetSensors(TickFleet);
+    TickFleet := TickFleet + 1;
   end;
-  if tickFleet > fleetCount then
-    tickFleet := 1;
+  if TickFleet > FleetCount then
+    TickFleet := 1;
 end;
 
-procedure tickBackground;
+procedure TickBackground;
 begin
   Delay(20);
-  currentTime := currentTime + 0.02;
-  if tickOdd then
-    tickFleetStep
+  CurrentTime := CurrentTime + 0.02;
+  if TickOdd then
+    TickFleetStep
   else
-    tickPlanetStep;
-  tickOdd := not tickOdd;
-  updateFleetBlink;
+    TickPlanetStep;
+  TickOdd := not TickOdd;
+  UpdateFleetBlink;
 end;
 
-procedure promptDifficulty;
+procedure PromptDifficulty;
 const
   DiffPrompt = 'Difficulty (0:Easy 1:Norm 2:Hard) [0]: ';
 var
-  ch: Char;
-  arg: String;
-  status, level, err: Integer;
-  chosen: Boolean;
+  Ch: Char;
+  Arg: String;
+  Status, Level, Err: Integer;
+  Chosen: Boolean;
 begin
-  chosen := False;
-  difficulty := 0;
-  showMessage('Shall we play a game?');
-  startPrompt(DiffPrompt);
+  Chosen := False;
+  Difficulty := 0;
+  ShowMessage('Shall we play a game?');
+  StartPrompt(DiffPrompt);
   repeat
-    ch := ReadKey;
-    if ch = #0 then
-      ch := ReadKey
+    Ch := ReadKey;
+    if Ch = #0 then
+      Ch := ReadKey
     else
     begin
-      status := handlePromptKey(ch, arg);
-      if status = -1 then
-        chosen := True
-      else if status = 1 then
+      Status := HandlePromptKey(Ch, Arg);
+      if Status = -1 then
+        Chosen := True
+      else if Status = 1 then
       begin
-        arg := TrimStr(arg);
-        if arg = '' then
-          chosen := True
+        Arg := TrimStr(Arg);
+        if Arg = '' then
+          Chosen := True
         else
         begin
-          Val(arg, level, err);
-          if (err = 0) and (level >= 0) and (level <= 2) then
+          Val(Arg, Level, Err);
+          if (Err = 0) and (Level >= 0) and (Level <= 2) then
           begin
-            difficulty := level;
-            chosen := True;
+            Difficulty := Level;
+            Chosen := True;
           end
           else
           begin
-            showMessage('Enter 0, 1, or 2');
-            startPrompt(DiffPrompt);
+            ShowMessage('Enter 0, 1, or 2');
+            StartPrompt(DiffPrompt);
           end;
         end;
       end;
     end;
-  until chosen;
-  showMessage('Difficulty ' + Int2Str(difficulty) + ' active');
+  until Chosen;
+  ShowMessage('Difficulty ' + Int2Str(Difficulty) + ' active');
 end;
 
-procedure startNewGame;
+procedure StartNewGame;
 begin
-  initModel;
-  initAI;
-  initUI;
-  tickPlanet := 1;
-  tickFleet := 1;
-  tickOdd := False;
-  gameWinner := 0;
-  promptMode := 0;
-  renderLines;
-  renderStarChart;
-  renderPlanetDetails(1);
-  renderStardate;
-  promptDifficulty;
+  InitModel;
+  InitAI;
+  InitUI;
+  TickPlanet := 1;
+  TickFleet := 1;
+  TickOdd := False;
+  GameWinner := 0;
+  PromptMode := 0;
+  RenderLines;
+  RenderStarChart;
+  RenderPlanetDetails(1);
+  RenderStardate;
+  PromptDifficulty;
 end;
 
-function isYes(arg: String): Boolean;
+function IsYes(Arg: String): Boolean;
 begin
-  arg := ToUpper(TrimStr(arg));
-  isYes := (arg = 'Y') or (arg = 'YES');
+  Arg := ToUpper(TrimStr(Arg));
+  IsYes := (Arg = 'Y') or (Arg = 'YES');
 end;
 
-procedure finishQuit(var done: Boolean);
+procedure FinishQuit(var Done: Boolean);
 begin
-  if gameWinner <> 1 then
-    showMessage('Resigning command. The computer sends its regards.');
-  done := True;
+  if GameWinner <> 1 then
+    ShowMessage('Resigning command. The computer sends its regards.');
+  Done := True;
 end;
 
-procedure runLoop;
+procedure RunLoop;
 var
-  ch: Char;
-  arg: String;
-  status, mode: Integer;
-  done: Boolean;
+  Ch: Char;
+  Arg: String;
+  Status, Mode: Integer;
+  Done: Boolean;
 begin
-  done := False;
-  promptMode := 0;
-  showMessage('');
+  Done := False;
+  PromptMode := 0;
+  ShowMessage('');
   repeat
-    while KeyPressed and not done do
+    while KeyPressed and not Done do
     begin
-      ch := ReadKey;
-      if ch = #0 then
-        ch := ReadKey
-      else if inputActive then
+      Ch := ReadKey;
+      if Ch = #0 then
+        Ch := ReadKey
+      else if InputActive then
       begin
-        status := handlePromptKey(ch, arg);
-        if status = 1 then
+        Status := HandlePromptKey(Ch, Arg);
+        if Status = 1 then
         begin
-          mode := promptMode;
-          promptMode := 0;
-          case mode of
-            1: selectPlanet(arg);
-            2: handleSendPlanet(arg);
-            3: handleSendCount(arg);
-            4: if isYes(arg) then startNewGame;
-            5: if isYes(arg) then finishQuit(done);
+          Mode := PromptMode;
+          PromptMode := 0;
+          case Mode of
+            1: SelectPlanet(Arg);
+            2: HandleSendPlanet(Arg);
+            3: HandleSendCount(Arg);
+            4: if IsYes(Arg) then StartNewGame;
+            5: if IsYes(Arg) then FinishQuit(Done);
           end;
         end
-        else if status = -1 then
+        else if Status = -1 then
         begin
-          promptMode := 0;
-          showMessage('Cancelled');
+          PromptMode := 0;
+          ShowMessage('Cancelled');
         end;
       end
       else
       begin
-        case UpCase(ch) of
-          'P': begin
-            promptMode := 1;
-            startPrompt('Planet ID: ');
-          end;
-          'S': startSendCommand;
-          'M': toggleMessages(selectedPlanet);
-          #27: if messagesOpen then toggleMessages(selectedPlanet);
-          'R': if gameWinner > 0 then
-            startNewGame
+        case UpCase(Ch) of
+          'P':
+            begin
+              PromptMode := 1;
+              StartPrompt('Planet ID: ');
+            end;
+          'S': StartSendCommand;
+          'M': ToggleMessages(SelectedPlanet);
+          #27: if MessagesOpen then ToggleMessages(SelectedPlanet);
+          'R': if GameWinner > 0 then
+            StartNewGame
           else
           begin
-            promptMode := 4;
-            startPrompt('Restart? (y/n): ');
+            PromptMode := 4;
+            StartPrompt('Restart? (y/n): ');
           end;
-          'Q': if gameWinner > 0 then
-            finishQuit(done)
+          'Q': if GameWinner > 0 then
+            FinishQuit(Done)
           else
           begin
-            promptMode := 5;
-            startPrompt('Quit? (y/n): ');
+            PromptMode := 5;
+            StartPrompt('Quit? (y/n): ');
           end;
         end;
       end;
     end;
-    if not done then
-      tickBackground;
-  until done;
+    if not Done then
+      TickBackground;
+  until Done;
 end;
 
 begin
-  startNewGame;
-  runLoop;
+  StartNewGame;
+  RunLoop;
   TextColor(White);
-  gotoXY(1, ScreenHeight);
+  GotoXY(1, ScreenHeight);
 end.

@@ -1,5 +1,5 @@
 type 
-  str16 = String[16];
+  Str16 = String[16];
 
 function ToUpper(S: String): String;
 var
@@ -10,17 +10,17 @@ begin
   ToUpper := S;
 end;
 
-function Real2Str(R: Real): str16;
+function Real2Str(R: Real): Str16;
 var
-  S: str16;
+  S: Str16;
 begin
   Str(R:0:0, S);
   Real2Str := S;
 end;
 
-function Int2Str(I: Integer): str16;
+function Int2Str(I: Integer): Str16;
 var
-  S: str16;
+  S: Str16;
 begin
   Str(I, S);
   Int2Str := S;
@@ -51,7 +51,8 @@ begin
       S := S + Spaces;
     AlignStr := Copy(S, 1, N);  
   end
-  else begin
+  else
+  begin
     N := -N;
     while Length(S) < N do
       S := Spaces + S;

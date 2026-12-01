@@ -1,202 +1,203 @@
+const
+  AiHomeReserve = 50.0;
+  AiMinSurplus = 40.0;
+
 var
-  aiPlanet, aiHome, aiNextHome, aiBestHomeDist, aiBestTarget: Integer;
-  aiBestScore: Real;
+  AiPlanet, AiHome, AiNextHome, AiBestHomeDist, AiBestTarget: Integer;
+  AiBestScore: Real;
 
 procedure InitAI;
 begin
-  aiPlanet := 1;
-  aiHome := 2;
-  aiNextHome := 0;
-  aiBestHomeDist := 9999;
-  aiBestTarget := 0;
-  aiBestScore := -1;
+  AiPlanet := 1;
+  AiHome := 2;
+  AiNextHome := 0;
+  AiBestHomeDist := 9999;
+  AiBestTarget := 0;
+  AiBestScore := -1;
 end;
 
-function hasComputerFleetTo(dst: Integer): Boolean;
+function HasComputerFleetTo(Dst: Integer): Boolean;
 var
-  i: Integer;
+  I: Integer;
 begin
-  hasComputerFleetTo := False;
-  for i := 1 to fleetCount do
-    if (fleets[i].owner = 2) and (fleets[i].destination = dst) then
+  HasComputerFleetTo := False;
+  for I := 1 to FleetCount do
+    if (Fleets[I].Owner = 2) and (Fleets[I].Destination = Dst) then
     begin
-      hasComputerFleetTo := True;
+      HasComputerFleetTo := True;
       Exit;
     end;
 end;
 
-function aiDefenseAtArrival(id: Integer; flight: Real): Real;
+function AiDefenseAtArrival(Id: Integer; Flight: Real): Real;
 var
-  known, age: Real;
+  Known, Age: Real;
 begin
-  if planets[id].owner = 2 then
-    aiDefenseAtArrival := planets[id].ships + flight * planets[id].production / ProductionPeriod
-  else if planets[id].seenTime[2] >= 0 then
+  if Planets[Id].Owner = 2 then
+    AiDefenseAtArrival := Planets[Id].Ships + Flight * Planets[Id].Production / ProductionPeriod
+  else if Planets[Id].SeenTime[2] >= 0 then
   begin
-    known := planets[id].seenShips[2];
-    age := currentTime - planets[id].seenTime[2];
-    if age < 0 then age := 0;
-    aiDefenseAtArrival := known + (age + flight) * planets[id].production / ProductionPeriod;
+    Known := Planets[Id].SeenShips[2];
+    Age := CurrentTime - Planets[Id].SeenTime[2];
+    if Age < 0 then Age := 0;
+    AiDefenseAtArrival := Known + (Age + Flight) * Planets[Id].Production / ProductionPeriod;
   end
   else
-    aiDefenseAtArrival := 180.0 + flight * planets[id].production / ProductionPeriod;
+    AiDefenseAtArrival := 180.0 + Flight * Planets[Id].Production / ProductionPeriod;
 end;
 
-function aiTargetScore(id: Integer): Real;
+function AiTargetScore(Id: Integer): Real;
 var
-  flight, defense: Real;
+  Flight, Defense: Real;
 begin
-  flight := traveltime(planets[aiHome].x, planets[aiHome].y, planets[id].x, planets[id].y);
-  defense := aiDefenseAtArrival(id, flight);
-  aiTargetScore := planets[id].production * 10000.0 / ((defense + 10.0) * flight);
+  Flight := TravelTime(Planets[AiHome].X, Planets[AiHome].Y, Planets[Id].X, Planets[Id].Y);
+  Defense := AiDefenseAtArrival(Id, Flight);
+  AiTargetScore := Planets[Id].Production * 10000.0 / ((Defense + 10.0) * Flight);
 end;
 
-const
-  aiHomeReserve = 50.0;
-  aiMinSurplus = 40.0;
-
-function aiMaxFleets: Integer;
+function AiMaxFleets: Integer;
 begin
-  case difficulty of
-    0: aiMaxFleets := 8;
-    1: aiMaxFleets := 16;
+  case Difficulty of
+    0: AiMaxFleets := 8;
+    1: AiMaxFleets := 16;
   else
-    aiMaxFleets := maxPlayerFleets;
+    AiMaxFleets := MaxPlayerFleets;
   end;
 end;
 
-function canAiLaunch(isReinf: Boolean): Boolean;
+function CanAiLaunch(IsReinf: Boolean): Boolean;
 var
-  i, att, reinf, limit: Integer;
+  I, Att, Reinf, Limit: Integer;
 begin
-  att := 0;
-  reinf := 0;
-  for i := 1 to fleetCount do
-    if fleets[i].owner = 2 then
+  Att := 0;
+  Reinf := 0;
+  for I := 1 to FleetCount do
+    if Fleets[I].Owner = 2 then
     begin
-      if planets[fleets[i].destination].owner = 2 then
-        reinf := reinf + 1
+      if Planets[Fleets[I].Destination].Owner = 2 then
+        Reinf := Reinf + 1
       else
-        att := att + 1;
+        Att := Att + 1;
     end;
-  limit := aiMaxFleets;
-  if isReinf then
-    canAiLaunch := (att + reinf < limit) and (reinf < limit - 2)
+  Limit := AiMaxFleets;
+  if IsReinf then
+    CanAiLaunch := (Att + Reinf < Limit) and (Reinf < Limit - 2)
   else
-    canAiLaunch := (att + reinf < limit) and (att < limit - 2);
+    CanAiLaunch := (Att + Reinf < Limit) and (Att < Limit - 2);
 end;
 
-function hasSpottedThreat(id: Integer): Boolean;
+function HasSpottedThreat(Id: Integer): Boolean;
 var
-  i: Integer;
+  I: Integer;
 begin
-  hasSpottedThreat := False;
-  for i := 1 to fleetCount do
-    if (fleets[i].destination = id) and (fleets[i].owner <> 2) and (fleets[i].state >= 1) and (fleets[i].state < 3) then
+  HasSpottedThreat := False;
+  for I := 1 to FleetCount do
+    if (Fleets[I].Destination = Id) and (Fleets[I].Owner <> 2) and (Fleets[I].State >= 1) and (Fleets[I].State < 3) then
     begin
-      hasSpottedThreat := True;
+      HasSpottedThreat := True;
       Exit;
     end;
 end;
 
-procedure tryDefendPlanet(id: Integer; var launchedFrom: Integer);
+procedure TryDefendPlanet(Id: Integer; var LaunchedFrom: Integer);
 var
-  i: Integer;
-  attShips, friendlyShips, earliestHit, rem, flight, need: Real;
+  I: Integer;
+  AttShips, FriendlyShips, EarliestHit, Rem, Flight, Need: Real;
 begin
-  attShips := 0;
-  earliestHit := 0;
-  for i := 1 to fleetCount do
-    if (fleets[i].destination = id) and (fleets[i].owner <> 2) and (fleets[i].state = 2) then
+  AttShips := 0;
+  EarliestHit := 0;
+  for I := 1 to FleetCount do
+    if (Fleets[I].Destination = Id) and (Fleets[I].Owner <> 2) and (Fleets[I].State = 2) then
     begin
-      attShips := attShips + fleets[i].ships;
-      if (earliestHit = 0) or (fleets[i].enter < earliestHit) then
-        earliestHit := fleets[i].enter;
+      AttShips := AttShips + Fleets[I].Ships;
+      if (EarliestHit = 0) or (Fleets[I].Enter < EarliestHit) then
+        EarliestHit := Fleets[I].Enter;
     end;
-  if attShips <= 0 then
+  if AttShips <= 0 then
     Exit;
 
-  rem := earliestHit - currentTime;
-  flight := traveltime(planets[aiHome].x, planets[aiHome].y, planets[id].x, planets[id].y);
-  if (rem <= 0) or (flight >= rem) then
+  Rem := EarliestHit - CurrentTime;
+  Flight := TravelTime(Planets[AiHome].X, Planets[AiHome].Y, Planets[Id].X, Planets[Id].Y);
+  if (Rem <= 0) or (Flight >= Rem) then
     Exit;
 
-  friendlyShips := 0;
-  for i := 1 to fleetCount do
-    if (fleets[i].destination = id) and (fleets[i].owner = 2) and (fleets[i].state < 3) and (fleets[i].enter < earliestHit) then
-      friendlyShips := friendlyShips + fleets[i].ships;
+  FriendlyShips := 0;
+  for I := 1 to FleetCount do
+    if (Fleets[I].Destination = Id) and (Fleets[I].Owner = 2) and (Fleets[I].State < 3) and (Fleets[I].Enter < EarliestHit) then
+      FriendlyShips := FriendlyShips + Fleets[I].Ships;
 
-  UpdatePlanet(id);
-  UpdatePlanet(aiHome);
-  need := Int(attShips + 10.99 - (aiDefenseAtArrival(id, rem) + friendlyShips));
-  if (need >= 1) and (planets[aiHome].ships - aiHomeReserve >= need) then
+  UpdatePlanet(Id);
+  UpdatePlanet(AiHome);
+  Need := Int(AttShips + 10.99 - (AiDefenseAtArrival(Id, Rem) + FriendlyShips));
+  if (Need >= 1) and (Planets[AiHome].Ships - AiHomeReserve >= Need) then
   begin
-    if LaunchFleet(aiHome, id, need) > 0 then
-      launchedFrom := aiHome;
+    if LaunchFleet(AiHome, Id, Need) > 0 then
+      LaunchedFrom := AiHome;
   end;
 end;
 
-procedure TickAI(var launchedFrom: Integer);
+procedure TickAI(var LaunchedFrom: Integer);
 var
-  id, dx, dy, dist: Integer;
-  score, need, surplus: Real;
+  Id, DX, DY, Dist: Integer;
+  Score, Flight, Need, Surplus: Real;
 begin
-  launchedFrom := 0;
-  id := aiPlanet;
-  if planets[id].owner = 2 then
+  LaunchedFrom := 0;
+  Id := AiPlanet;
+  if Planets[Id].Owner = 2 then
   begin
-    if (planets[id].ships >= 30) or (id = aiHome) or (planets[aiHome].owner <> 2) then
+    if (Planets[Id].Ships >= 30) or (Id = AiHome) or (Planets[AiHome].Owner <> 2) then
     begin
-      dx := planets[id].x - 12;
-      dy := planets[id].y - 10;
-      dist := dx * dx + dy * dy;
-      if (aiNextHome = 0) or (dist < aiBestHomeDist) then
+      DX := Planets[Id].X - 12;
+      DY := Planets[Id].Y - 10;
+      Dist := DX * DX + DY * DY;
+      if (AiNextHome = 0) or (Dist < AiBestHomeDist) then
       begin
-        aiBestHomeDist := dist;
-        aiNextHome := id;
+        AiBestHomeDist := Dist;
+        AiNextHome := Id;
       end;
     end;
-    if (id <> aiHome) and (planets[aiHome].owner = 2) and canAiLaunch(True) then
+    if (Id <> AiHome) and (Planets[AiHome].Owner = 2) and CanAiLaunch(True) then
     begin
-      if hasSpottedThreat(id) then
-        tryDefendPlanet(id, launchedFrom)
+      if HasSpottedThreat(Id) then
+        TryDefendPlanet(Id, LaunchedFrom)
       else
       begin
-        surplus := Int(planets[id].ships - (5 + planets[id].production));
-        if (surplus >= aiMinSurplus) and (LaunchFleet(id, aiHome, surplus) > 0) then
-          launchedFrom := id;
+        Surplus := Int(Planets[Id].Ships - (5 + Planets[Id].Production));
+        if (Surplus >= AiMinSurplus) and (LaunchFleet(Id, AiHome, Surplus) > 0) then
+          LaunchedFrom := Id;
       end;
     end;
   end
-  else if (planets[aiHome].owner = 2) and (not hasComputerFleetTo(id)) then
+  else if (Planets[AiHome].Owner = 2) and (not HasComputerFleetTo(Id)) then
   begin
-    score := aiTargetScore(id);
-    if (aiBestTarget = 0) or (score > aiBestScore) then
+    Score := AiTargetScore(Id);
+    if (AiBestTarget = 0) or (Score > AiBestScore) then
     begin
-      aiBestTarget := id;
-      aiBestScore := score;
+      AiBestTarget := Id;
+      AiBestScore := Score;
     end;
   end;
 
-  aiPlanet := aiPlanet + 1;
-  if aiPlanet > PlanetCount then
+  AiPlanet := AiPlanet + 1;
+  if AiPlanet > PlanetCount then
   begin
-    aiPlanet := 1;
-    if (planets[aiHome].owner = 2) and (aiBestTarget > 0) and (not hasComputerFleetTo(aiBestTarget)) and canAiLaunch(False) then
+    AiPlanet := 1;
+    if (Planets[AiHome].Owner = 2) and (AiBestTarget > 0) and (not HasComputerFleetTo(AiBestTarget)) and CanAiLaunch(False) then
     begin
-      UpdatePlanet(aiHome);
-      need := Int(aiDefenseAtArrival(aiBestTarget, traveltime(planets[aiHome].x, planets[aiHome].y, planets[aiBestTarget].x, planets[aiBestTarget].y)) + 10.99);
-      if (planets[aiHome].ships - aiHomeReserve >= need) and (need >= 1) then
+      UpdatePlanet(AiHome);
+      Flight := TravelTime(Planets[AiHome].X, Planets[AiHome].Y, Planets[AiBestTarget].X, Planets[AiBestTarget].Y);
+      Need := Int(AiDefenseAtArrival(AiBestTarget, Flight) + 10.99);
+      if (Planets[AiHome].Ships - AiHomeReserve >= Need) and (Need >= 1) then
       begin
-        if LaunchFleet(aiHome, aiBestTarget, need) > 0 then
-          launchedFrom := aiHome;
+        if LaunchFleet(AiHome, AiBestTarget, Need) > 0 then
+          LaunchedFrom := AiHome;
       end;
     end;
-    if (aiNextHome > 0) and ((difficulty >= 2) or (planets[aiHome].owner <> 2)) then
-      aiHome := aiNextHome;
-    aiNextHome := 0;
-    aiBestHomeDist := 9999;
-    aiBestTarget := 0;
-    aiBestScore := -1;
+    if (AiNextHome > 0) and ((Difficulty >= 2) or (Planets[AiHome].Owner <> 2)) then
+      AiHome := AiNextHome;
+    AiNextHome := 0;
+    AiBestHomeDist := 9999;
+    AiBestTarget := 0;
+    AiBestScore := -1;
   end;
 end;
