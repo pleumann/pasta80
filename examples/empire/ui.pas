@@ -1,589 +1,589 @@
 const
   BottomPaneRows = 3;
-  DetailsWidth = 14;
-  maxMessages = 23;
+  DetailsWidth = 12;
+  MaxMessages = 23;
 
 type
-  str61 = String[61];
+  Str80 = String[80];
 
 var
-  topH, splitCol, splitRow, selectedPlanet: Integer;
-  inputActive, messagesOpen, overlapFleetOn: Boolean;
-  inputPrompt, inputBuf: String;
-  lastStardate: str16;
-  lastBlinkTime: Real;
-  msgLog: array[1..maxMessages] of str61;
-  msgColor: array[1..maxMessages] of Integer;
-  msgHead, msgCount: Integer;
+  TopH, SplitCol, SplitRow, SelectedPlanet: Integer;
+  InputActive, MessagesOpen, OverlapFleetOn: Boolean;
+  InputPrompt, InputBuf: String;
+  LastStardate: Str16;
+  LastBlinkTime: Real;
+  MsgLog: array[1..MaxMessages] of Str80;
+  MsgColor: array[1..MaxMessages] of Integer;
+  MsgHead, MsgCount: Integer;
 
-procedure initUI;
+procedure InitUI;
 begin
-  topH := ScreenHeight - BottomPaneRows - 1;
-  splitCol := ScreenWidth - DetailsWidth;
-  splitRow := topH + 1;
-  selectedPlanet := 1;
-  inputActive := False;
-  messagesOpen := False;
-  overlapFleetOn := True;
-  inputPrompt := '';
-  inputBuf := '';
-  lastStardate := '';
-  lastBlinkTime := currentTime;
-  msgHead := 0;
-  msgCount := 0;
+  TopH := ScreenHeight - BottomPaneRows - 1;
+  SplitCol := ScreenWidth - DetailsWidth;
+  SplitRow := TopH + 1;
+  SelectedPlanet := 1;
+  InputActive := False;
+  MessagesOpen := False;
+  OverlapFleetOn := True;
+  InputPrompt := '';
+  InputBuf := '';
+  LastStardate := '';
+  LastBlinkTime := CurrentTime;
+  MsgHead := 0;
+  MsgCount := 0;
 end;
 
-procedure focusInput;
+procedure FocusInput;
 begin
-  if inputActive then
-    gotoXY(1 + Length(inputPrompt) + Length(inputBuf), splitRow + 3)
+  if InputActive then
+    GotoXY(1 + Length(InputPrompt) + Length(InputBuf), SplitRow + 3)
   else
-    gotoXY(1, splitRow + 3);
+    GotoXY(1, SplitRow + 3);
 end;
 
-function ownerColor(ownerId: Integer): Integer;
+function OwnerColor(OwnerId: Integer): Integer;
 begin
-  case ownerId of
-    1: ownerColor := Cyan;
-    2: ownerColor := Red;
+  case OwnerId of
+    1: OwnerColor := Cyan;
+    2: OwnerColor := Red;
   else
-    ownerColor := Green;
+    OwnerColor := Green;
   end;
 end;
 
-procedure setOwnerColor(ownerId: Integer);
+procedure SetOwnerColor(OwnerId: Integer);
 begin
-  TextColor(ownerColor(ownerId));
+  TextColor(OwnerColor(OwnerId));
 end;
 
-procedure setMsgColor(tag: Integer);
+procedure SetMsgColor(Tag: Integer);
 begin
-  if tag < 0 then
+  if Tag < 0 then
     TextColor(White)
   else
-    setOwnerColor(tag);
+    SetOwnerColor(Tag);
 end;
 
-procedure renderHorizDivider;
+procedure RenderHorizDivider;
 var
-  x: Integer;
+  X: Integer;
 begin
-  gotoXY(1, splitRow);
-  for x := 1 to ScreenWidth do
-    if x = splitCol then
-      write('+')
+  GotoXY(1, SplitRow);
+  for X := 1 to ScreenWidth do
+    if X = SplitCol then
+      Write('+')
     else
-      write('-');
+      Write('-');
 end;
 
-procedure renderLines;
+procedure RenderLines;
 var
-  y: Integer;
+  Y: Integer;
 begin
   TextColor(White);
   ClrScr;
 
-  for y := 1 to ScreenHeight do
+  for Y := 1 to ScreenHeight do
   begin
-    gotoXY(splitCol, y);
-    write('|');
+    GotoXY(SplitCol, Y);
+    Write('|');
   end;
 
-  renderHorizDivider;
+  RenderHorizDivider;
 end;
 
-function starScreenX(px: Integer): Integer;
+function StarScreenX(PX: Integer): Integer;
 begin
-  starScreenX := 1 + (px * (splitCol - 4)) div (GridW - 1);
+  StarScreenX := 1 + (PX * (SplitCol - 4)) div (GridW - 1);
 end;
 
-function starScreenY(py: Integer): Integer;
+function StarScreenY(PY: Integer): Integer;
 begin
-  starScreenY := 1 + (py * (topH - 1)) div (GridH - 1);
+  StarScreenY := 1 + (PY * (TopH - 1)) div (GridH - 1);
 end;
 
-function planetChar(var p: PlanetRec): Char;
+function PlanetChar(var P: PlanetRec): Char;
 var
-  ch: Char;
+  Ch: Char;
 begin
-  case p.owner of
-    1: ch := 'p';
-    2: ch := 'c';
+  case P.Owner of
+    1: Ch := 'p';
+    2: Ch := 'c';
   else
-    ch := 'n';
+    Ch := 'n';
   end;
-  if p.production >= 4 then
-    ch := UpCase(ch);
-  planetChar := ch;
+  if P.Production >= 4 then
+    Ch := UpCase(Ch);
+  PlanetChar := Ch;
 end;
 
-procedure renderPlanet(i: Integer);
+procedure RenderPlanet(I: Integer);
 begin
-  if messagesOpen then
+  if MessagesOpen then
     Exit;
-  gotoXY(starScreenX(Planets[i].x), starScreenY(Planets[i].y));
-  if i = selectedPlanet then
+  GotoXY(StarScreenX(Planets[I].X), StarScreenY(Planets[I].Y));
+  if I = SelectedPlanet then
   begin
-    TextBackground(ownerColor(Planets[i].owner));
+    TextBackground(OwnerColor(Planets[I].Owner));
     TextColor(Black);
   end
   else
-    setOwnerColor(Planets[i].owner);
-  write(planetChar(Planets[i]), i);
-  if i = selectedPlanet then
+    SetOwnerColor(Planets[I].Owner);
+  Write(PlanetChar(Planets[I]), I);
+  if I = SelectedPlanet then
     TextBackground(Black);
   TextColor(White);
 end;
 
-procedure renderStarChart;
+procedure RenderStarChart;
 var
-  i: Integer;
+  I: Integer;
 begin
-  for i := 1 to PlanetCount do
-    renderPlanet(i);
+  for I := 1 to PlanetCount do
+    RenderPlanet(I);
 end;
 
-function planetLabelWidth(planetId: Integer): Integer;
+function PlanetLabelWidth(PlanetId: Integer): Integer;
 begin
-  if planetId < 10 then
-    planetLabelWidth := 2
+  if PlanetId < 10 then
+    PlanetLabelWidth := 2
   else
-    planetLabelWidth := 3;
+    PlanetLabelWidth := 3;
 end;
 
-function planetAtCell(x, y: Integer): Integer;
+function PlanetAtCell(X, Y: Integer): Integer;
 var
-  i, px, py: Integer;
+  I, PX, PY: Integer;
 begin
-  planetAtCell := 0;
-  for i := 1 to PlanetCount do
+  PlanetAtCell := 0;
+  for I := 1 to PlanetCount do
   begin
-    py := starScreenY(Planets[i].y);
-    if y = py then
+    PY := StarScreenY(Planets[I].Y);
+    if Y = PY then
     begin
-      px := starScreenX(Planets[i].x);
-      if (x >= px) and (x < px + planetLabelWidth(i)) then
+      PX := StarScreenX(Planets[I].X);
+      if (X >= PX) and (X < PX + PlanetLabelWidth(I)) then
       begin
-        planetAtCell := i;
+        PlanetAtCell := I;
         Exit;
       end;
     end;
   end;
 end;
 
-function isFleetVisible(slot: Integer): Boolean;
+function IsFleetVisible(Slot: Integer): Boolean;
 begin
-  isFleetVisible := (fleets[slot].state < 3) and ((difficulty = 0) or (fleets[slot].owner = 1) or (fleets[slot].state >= 1));
+  IsFleetVisible := (Fleets[Slot].State < 3) and ((Difficulty = 0) or (Fleets[Slot].Owner = 1) or (Fleets[Slot].State >= 1));
 end;
 
-function fleetAtCell(x, y, skipSlot: Integer): Integer;
+function FleetAtCell(X, Y, SkipSlot: Integer): Integer;
 var
-  i: Integer;
+  I: Integer;
 begin
-  fleetAtCell := 0;
-  for i := 1 to fleetCount do
-    if (i <> skipSlot) and isFleetVisible(i) and (fleets[i].sx = x) and (fleets[i].sy = y) then
+  FleetAtCell := 0;
+  for I := 1 to FleetCount do
+    if (I <> SkipSlot) and IsFleetVisible(I) and (Fleets[I].SX = X) and (Fleets[I].SY = Y) then
     begin
-      fleetAtCell := i;
+      FleetAtCell := I;
       Exit;
     end;
 end;
 
-function fleetGlyph(slot: Integer): Char;
+function FleetGlyph(Slot: Integer): Char;
 var
-  s: Real;
-  tier: Integer;
-  glyphs: str16;
+  S: Real;
+  Tier: Integer;
+  Glyphs: Str16;
 begin
-  if (difficulty > 0) and (fleets[slot].owner <> 1) and (fleets[slot].state < 2) then
-    fleetGlyph := '?'
+  if (Difficulty > 0) and (Fleets[Slot].Owner <> 1) and (Fleets[Slot].State < 2) then
+    FleetGlyph := '?'
   else
   begin
-    s := fleets[slot].ships;
-    if s >= 1024 then
-      tier := 3
-    else if s >= 256 then
-      tier := 2
+    S := Fleets[Slot].Ships;
+    if S >= 1024 then
+      Tier := 3
+    else if S >= 256 then
+      Tier := 2
     else
-      tier := 1;
-    if fleets[slot].owner = 1 then
-      glyphs := 'oO@'
+      Tier := 1;
+    if Fleets[Slot].Owner = 1 then
+      Glyphs := 'oO@'
     else
-      glyphs := '+*#';
-    fleetGlyph := glyphs[tier];
+      Glyphs := '+*#';
+    FleetGlyph := Glyphs[Tier];
   end;
 end;
 
-procedure drawFleet(slot: Integer);
+procedure DrawFleet(Slot: Integer);
 begin
-  if messagesOpen or (fleets[slot].sx <= 0) then
+  if MessagesOpen or (Fleets[Slot].SX <= 0) then
     Exit;
-  if (not overlapFleetOn) and (planetAtCell(fleets[slot].sx, fleets[slot].sy) > 0) then
+  if (not OverlapFleetOn) and (PlanetAtCell(Fleets[Slot].SX, Fleets[Slot].SY) > 0) then
     Exit;
-  gotoXY(fleets[slot].sx, fleets[slot].sy);
-  setOwnerColor(fleets[slot].owner);
-  write(fleetGlyph(slot));
+  GotoXY(Fleets[Slot].SX, Fleets[Slot].SY);
+  SetOwnerColor(Fleets[Slot].Owner);
+  Write(FleetGlyph(Slot));
   TextColor(White);
-  focusInput;
+  FocusInput;
 end;
 
-procedure restorePlanet(p, skipSlot: Integer);
+procedure RestorePlanet(P, SkipSlot: Integer);
 var
-  i: Integer;
+  I: Integer;
 begin
-  renderPlanet(p);
-  if overlapFleetOn then
-    for i := 1 to fleetCount do
-      if (i <> skipSlot) and isFleetVisible(i) and (planetAtCell(fleets[i].sx, fleets[i].sy) = p) then
-        drawFleet(i);
-  focusInput;
+  RenderPlanet(P);
+  if OverlapFleetOn then
+    for I := 1 to FleetCount do
+      if (I <> SkipSlot) and IsFleetVisible(I) and (PlanetAtCell(Fleets[I].SX, Fleets[I].SY) = P) then
+        DrawFleet(I);
+  FocusInput;
 end;
 
-procedure eraseFleet(slot: Integer);
+procedure EraseFleet(Slot: Integer);
 var
-  p, other: Integer;
+  P, Other: Integer;
 begin
-  if messagesOpen or (fleets[slot].sx <= 0) then
+  if MessagesOpen or (Fleets[Slot].SX <= 0) then
     Exit;
-  other := fleetAtCell(fleets[slot].sx, fleets[slot].sy, slot);
-  p := planetAtCell(fleets[slot].sx, fleets[slot].sy);
-  if other > 0 then
+  Other := FleetAtCell(Fleets[Slot].SX, Fleets[Slot].SY, Slot);
+  P := PlanetAtCell(Fleets[Slot].SX, Fleets[Slot].SY);
+  if Other > 0 then
   begin
-    if (p = 0) or overlapFleetOn then
-      drawFleet(other);
+    if (P = 0) or OverlapFleetOn then
+      DrawFleet(Other);
   end
-  else if p > 0 then
-    restorePlanet(p, slot)
+  else if P > 0 then
+    RestorePlanet(P, Slot)
   else
   begin
-    gotoXY(fleets[slot].sx, fleets[slot].sy);
-    write(' ');
-    focusInput;
+    GotoXY(Fleets[Slot].SX, Fleets[Slot].SY);
+    Write(' ');
+    FocusInput;
   end;
 end;
 
-procedure updateFleetBlink;
+procedure UpdateFleetBlink;
 var
-  i, p: Integer;
-  changed: Boolean;
+  I, P: Integer;
+  Changed: Boolean;
 begin
-  if currentTime - lastBlinkTime < 0.5 then
+  if CurrentTime - LastBlinkTime < 0.5 then
     Exit;
-  lastBlinkTime := currentTime;
-  overlapFleetOn := not overlapFleetOn;
-  if messagesOpen then
+  LastBlinkTime := CurrentTime;
+  OverlapFleetOn := not OverlapFleetOn;
+  if MessagesOpen then
     Exit;
-  changed := False;
-  for i := 1 to fleetCount do
-    if (fleets[i].sx > 0) and isFleetVisible(i) then
+  Changed := False;
+  for I := 1 to FleetCount do
+    if (Fleets[I].SX > 0) and IsFleetVisible(I) then
     begin
-      p := planetAtCell(fleets[i].sx, fleets[i].sy);
-      if p > 0 then
+      P := PlanetAtCell(Fleets[I].SX, Fleets[I].SY);
+      if P > 0 then
       begin
-        changed := True;
-        if overlapFleetOn then
-          drawFleet(i)
+        Changed := True;
+        if OverlapFleetOn then
+          DrawFleet(I)
         else
-          renderPlanet(p);
+          RenderPlanet(P);
       end;
     end;
-  if changed then
-    focusInput;
+  if Changed then
+    FocusInput;
 end;
 
-procedure updateFleetPos(slot: Integer);
+procedure UpdateFleetPos(Slot: Integer);
 var
-  x0, y0, x1, y1, nx, ny: Integer;
-  t: Real;
+  X0, Y0, X1, Y1, NX, NY: Integer;
+  T: Real;
 begin
-  x0 := starScreenX(Planets[fleets[slot].Source].x);
-  y0 := starScreenY(Planets[fleets[slot].Source].y);
-  x1 := starScreenX(Planets[fleets[slot].destination].x);
-  y1 := starScreenY(Planets[fleets[slot].destination].y);
-  t := (currentTime - fleets[slot].start) / (fleets[slot].enter - fleets[slot].start);
-  if t < 0 then t := 0
-  else if t > 1 then t := 1;
-  nx := x0 + round(t * (x1 - x0));
-  ny := y0 + round(t * (y1 - y0));
-  if (nx <> fleets[slot].sx) or (ny <> fleets[slot].sy) then
+  X0 := StarScreenX(Planets[Fleets[Slot].Source].X);
+  Y0 := StarScreenY(Planets[Fleets[Slot].Source].Y);
+  X1 := StarScreenX(Planets[Fleets[Slot].Destination].X);
+  Y1 := StarScreenY(Planets[Fleets[Slot].Destination].Y);
+  T := (CurrentTime - Fleets[Slot].Start) / (Fleets[Slot].Enter - Fleets[Slot].Start);
+  if T < 0 then T := 0
+  else if T > 1 then T := 1;
+  NX := X0 + Round(T * (X1 - X0));
+  NY := Y0 + Round(T * (Y1 - Y0));
+  if (NX <> Fleets[Slot].SX) or (NY <> Fleets[Slot].SY) then
   begin
-    eraseFleet(slot);
-    fleets[slot].sx := nx;
-    fleets[slot].sy := ny;
-    drawFleet(slot);
+    EraseFleet(Slot);
+    Fleets[Slot].SX := NX;
+    Fleets[Slot].SY := NY;
+    DrawFleet(Slot);
   end;
 end;
 
-procedure writePadded(x, y, w: Integer; s: String);
+procedure WritePadded(X, Y, W: Integer; S: String);
 begin
-  gotoXY(x, y);
-  write(Copy(AlignStr(s, w), 1, w));
+  GotoXY(X, Y);
+  Write(Copy(AlignStr(S, W), 1, W));
 end;
 
-procedure writeRHS(row: Integer; s: String);
+procedure WriteRHS(Row: Integer; S: String);
 begin
-  writePadded(splitCol + 2, row, DetailsWidth - 2, s);
+  WritePadded(SplitCol + 1, Row, DetailsWidth - 1, S);
 end;
 
-function formatStardate(t: Real): str16;
+function FormatStardate(T: Real): Str16;
 var
-  d, y: Real;
-  yr, day: Integer;
+  D, Y: Real;
+  Yr, Day: Integer;
 begin
-  d := Int((t + 0.0001) / 9.0) * 9.0;
-  y := Int(d / YearDays);
-  yr := baseYear + Round(y);
-  day := 1 + Round(d - y * YearDays);
-  formatStardate := Int2Str(yr) + '.' + Int2Str(day);
+  D := Int((T + 0.0001) / 9.0) * 9.0;
+  Y := Int(D / YearDays);
+  Yr := BaseYear + Round(Y);
+  Day := 1 + Round(D - Y * YearDays);
+  FormatStardate := Int2Str(Yr) + '.' + Int2Str(Day);
 end;
 
-function stardateStr: str16;
+function StardateStr: Str16;
 begin
-  stardateStr := formatStardate(currentTime);
+  StardateStr := FormatStardate(CurrentTime);
 end;
 
-procedure renderStardate;
+procedure RenderStardate;
 var
-  s: str16;
+  S: Str16;
 begin
-  s := stardateStr;
-  if s <> lastStardate then
+  S := StardateStr;
+  if S <> LastStardate then
   begin
-    lastStardate := s;
-    writeRHS(1, AlignStr(s, -(DetailsWidth - 2)));
-    focusInput;
+    LastStardate := S;
+    WriteRHS(1, AlignStr(S, -(DetailsWidth - 1)));
+    FocusInput;
   end;
 end;
 
-procedure writeMenuItem(row: Integer; key: Char; rest: String);
+procedure WriteMenuItem(Row: Integer; Key: Char; Rest: String);
 begin
-  gotoXY(splitCol + 2, row);
+  GotoXY(SplitCol + 1, Row);
   TextColor(White);
-  write('[');
+  Write('[');
   TextColor(Yellow);
-  write(key);
+  Write(Key);
   TextColor(White);
-  write(Copy(AlignStr(']' + rest, DetailsWidth - 4), 1, DetailsWidth - 4));
+  Write(Copy(AlignStr(']' + Rest, DetailsWidth - 3), 1, DetailsWidth - 3));
 end;
 
-procedure renderMenu(planetId: Integer);
+procedure RenderMenu(PlanetId: Integer);
 begin
-  writeMenuItem(splitRow - 5, 'P', 'lanet');
-  if Planets[planetId].owner = 1 then
-    writeMenuItem(splitRow - 4, 'S', 'end to')
+  WriteMenuItem(SplitRow - 5, 'P', 'lanet');
+  if Planets[PlanetId].Owner = 1 then
+    WriteMenuItem(SplitRow - 4, 'S', 'end to')
   else
-    writeMenuItem(splitRow - 4, 'S', 'end from');
-  if messagesOpen then
-    writeMenuItem(splitRow - 3, 'M', 'ap')
+    WriteMenuItem(SplitRow - 4, 'S', 'end from');
+  if MessagesOpen then
+    WriteMenuItem(SplitRow - 3, 'M', 'ap')
   else
-    writeMenuItem(splitRow - 3, 'M', 'essages');
-  writeMenuItem(splitRow - 1, 'R', 'estart');
-  writeMenuItem(splitRow + 1, 'Q', 'uit');
+    WriteMenuItem(SplitRow - 3, 'M', 'essages');
+  WriteMenuItem(SplitRow - 1, 'R', 'estart');
+  WriteMenuItem(SplitRow + 1, 'Q', 'uit');
 end;
 
-procedure renderPlanetShipInfo(planetId: Integer);
+procedure RenderPlanetShipInfo(PlanetId: Integer);
 var
-  p: PlanetRec;
+  P: PlanetRec;
 begin
-  p := Planets[planetId];
-  setOwnerColor(p.owner);
-  if (p.owner = 1) or (difficulty = 0) then
+  P := Planets[PlanetId];
+  SetOwnerColor(P.Owner);
+  if (P.Owner = 1) or (Difficulty = 0) then
   begin
-    writeRHS(8, '  ' + Real2Str(p.ships));
-    writeRHS(11, '');
-    writeRHS(12, '');
+    WriteRHS(8, '  ' + Real2Str(P.Ships));
+    WriteRHS(11, '');
+    WriteRHS(12, '');
   end
-  else if p.seenTime[1] >= 0 then
+  else if P.SeenTime[1] >= 0 then
   begin
-    writeRHS(8, '  ~' + Real2Str(p.seenShips[1]));
-    writeRHS(11, 'Seen:');
-    writeRHS(12, '  ' + formatStardate(p.seenTime[1]));
+    WriteRHS(8, '  ~' + Real2Str(P.SeenShips[1]));
+    WriteRHS(11, 'Seen:');
+    WriteRHS(12, '  ' + FormatStardate(P.SeenTime[1]));
   end
   else
   begin
-    writeRHS(8, '  ???');
-    writeRHS(11, '');
-    writeRHS(12, '');
+    WriteRHS(8, '  ???');
+    WriteRHS(11, '');
+    WriteRHS(12, '');
   end;
   TextColor(White);
 end;
 
-procedure renderPlanetShips(planetId: Integer);
+procedure RenderPlanetShips(PlanetId: Integer);
 begin
-  renderPlanetShipInfo(planetId);
-  focusInput;
+  RenderPlanetShipInfo(PlanetId);
+  FocusInput;
 end;
 
-procedure renderPlanetDetails(planetId: Integer);
+procedure RenderPlanetDetails(PlanetId: Integer);
 var
-  p: PlanetRec;
+  P: PlanetRec;
 begin
-  p := Planets[planetId];
-  writeRHS(2, '');
-  setOwnerColor(p.owner);
-  writeRHS(3, 'Planet:');
-  writeRHS(4, '  #' + Int2Str(planetId) + ' (' + Chr(Ord('A') + p.x) + Int2Str(p.y + 1) + ')');
-  writeRHS(5, 'Owner:');
-  writeRHS(6, '  ' + p.ownerName);
-  writeRHS(7, 'Ships:');
-  writeRHS(9, 'Production:');
-  writeRHS(10, '  ' + Int2Str(p.production) + '/wk');
-  renderPlanetShipInfo(planetId);
-  renderMenu(planetId);
-  focusInput;
+  P := Planets[PlanetId];
+  WriteRHS(2, '');
+  SetOwnerColor(P.Owner);
+  WriteRHS(3, 'Planet:');
+  WriteRHS(4, '  #' + Int2Str(PlanetId) + ' (' + Chr(Ord('A') + P.X) + Int2Str(P.Y + 1) + ')');
+  WriteRHS(5, 'Owner:');
+  WriteRHS(6, '  ' + P.OwnerName);
+  WriteRHS(7, 'Ships:');
+  WriteRHS(9, 'Prod:');
+  WriteRHS(10, '  ' + Int2Str(P.Production) + '/wk');
+  RenderPlanetShipInfo(PlanetId);
+  RenderMenu(PlanetId);
+  FocusInput;
 end;
 
-procedure writeMsgLine(x, y, w, tag: Integer; s: String);
+procedure WriteMsgLine(X, Y, W, Tag: Integer; S: String);
 begin
-  setMsgColor(tag);
-  writePadded(x, y, w, s);
+  SetMsgColor(Tag);
+  WritePadded(X, Y, W, S);
   TextColor(White);
 end;
 
-procedure renderMessages;
+procedure RenderMessages;
 var
-  topRow, row, idx, shown: Integer;
+  TopRow, Row, Idx, Shown: Integer;
 begin
-  if messagesOpen then
-    topRow := 1
+  if MessagesOpen then
+    TopRow := 1
   else
-    topRow := splitRow + 1;
+    TopRow := SplitRow + 1;
 
-  row := splitRow + 2;
-  if (msgCount = 0) and messagesOpen then
+  Row := SplitRow + 2;
+  if (MsgCount = 0) and MessagesOpen then
   begin
-    writePadded(1, row, splitCol - 1, '(no messages)');
-    row := row - 1;
+    WritePadded(1, Row, SplitCol - 1, '(no messages)');
+    Row := Row - 1;
   end
   else
   begin
-    idx := msgHead;
-    shown := 0;
-    while (row >= topRow) and (shown < msgCount) do
+    Idx := MsgHead;
+    Shown := 0;
+    while (Row >= TopRow) and (Shown < MsgCount) do
     begin
-      writeMsgLine(1, row, splitCol - 1, msgColor[idx], msgLog[idx]);
-      row := row - 1;
-      shown := shown + 1;
-      idx := idx - 1;
-      if idx < 1 then
-        idx := maxMessages;
+      WriteMsgLine(1, Row, SplitCol - 1, MsgColor[Idx], MsgLog[Idx]);
+      Row := Row - 1;
+      Shown := Shown + 1;
+      Idx := Idx - 1;
+      if Idx < 1 then
+        Idx := MaxMessages;
     end;
   end;
-  while row >= topRow do
+  while Row >= TopRow do
   begin
-    writePadded(1, row, splitCol - 1, '');
-    row := row - 1;
+    WritePadded(1, Row, SplitCol - 1, '');
+    Row := Row - 1;
   end;
 end;
 
-procedure toggleMessages(planetId: Integer);
+procedure ToggleMessages(PlanetId: Integer);
 var
-  i: Integer;
+  I: Integer;
 begin
-  messagesOpen := not messagesOpen;
-  if messagesOpen then
-    renderMessages
+  MessagesOpen := not MessagesOpen;
+  if MessagesOpen then
+    RenderMessages
   else
   begin
-    for i := 1 to topH do
-      writePadded(1, i, splitCol - 1, '');
-    renderHorizDivider;
-    renderMessages;
-    renderStarChart;
-    for i := 1 to fleetCount do
-      if (fleets[i].state < 3) and (fleets[i].sx > 0) and isFleetVisible(i) then
-        drawFleet(i);
+    for I := 1 to TopH do
+      WritePadded(1, I, SplitCol - 1, '');
+    RenderHorizDivider;
+    RenderMessages;
+    RenderStarChart;
+    for I := 1 to FleetCount do
+      if (Fleets[I].State < 3) and (Fleets[I].SX > 0) and IsFleetVisible(I) then
+        DrawFleet(I);
   end;
-  renderMenu(planetId);
-  focusInput;
+  RenderMenu(PlanetId);
+  FocusInput;
 end;
 
-procedure showStatus(msg: String; colorTag: Integer);
+procedure ShowStatus(Msg: String; ColorTag: Integer);
 begin
-  if not messagesOpen then
+  if not MessagesOpen then
   begin
-    if msgCount > 0 then
-      writeMsgLine(1, splitRow + 1, splitCol - 1, msgColor[msgHead], msgLog[msgHead])
+    if MsgCount > 0 then
+      WriteMsgLine(1, SplitRow + 1, SplitCol - 1, MsgColor[MsgHead], MsgLog[MsgHead])
     else
-      writePadded(1, splitRow + 1, splitCol - 1, '');
+      WritePadded(1, SplitRow + 1, SplitCol - 1, '');
   end;
-  writeMsgLine(1, splitRow + 2, splitCol - 1, colorTag, stardateStr + ': ' + msg);
-  focusInput;
+  WriteMsgLine(1, SplitRow + 2, SplitCol - 1, ColorTag, StardateStr + ': ' + Msg);
+  FocusInput;
 end;
 
-procedure showColoredMessage(msg: String; colorTag: Integer);
+procedure ShowColoredMessage(Msg: String; ColorTag: Integer);
 var
-  entry: str61;
+  Entry: Str80;
 begin
-  if msg = '' then
+  if Msg = '' then
   begin
-    if not messagesOpen then
-      renderMessages;
-    focusInput;
+    if not MessagesOpen then
+      RenderMessages;
+    FocusInput;
     Exit;
   end;
-  entry := Copy(stardateStr + ': ' + msg, 1, splitCol - 2);
-  msgHead := msgHead + 1;
-  if msgHead > maxMessages then
-    msgHead := 1;
-  if msgCount < maxMessages then
-    msgCount := msgCount + 1;
-  msgLog[msgHead] := entry;
-  msgColor[msgHead] := colorTag;
-  renderMessages;
-  focusInput;
+  Entry := Copy(StardateStr + ': ' + Msg, 1, SplitCol - 2);
+  MsgHead := MsgHead + 1;
+  if MsgHead > MaxMessages then
+    MsgHead := 1;
+  if MsgCount < MaxMessages then
+    MsgCount := MsgCount + 1;
+  MsgLog[MsgHead] := Entry;
+  MsgColor[MsgHead] := ColorTag;
+  RenderMessages;
+  FocusInput;
 end;
 
-procedure showMessage(msg: String);
+procedure ShowMessage(Msg: String);
 begin
-  showColoredMessage(msg, -1);
+  ShowColoredMessage(Msg, -1);
 end;
 
-procedure startPrompt(prompt: String);
+procedure StartPrompt(Prompt: String);
 begin
-  inputActive := True;
-  inputPrompt := prompt;
-  inputBuf := '';
-  writePadded(1, splitRow + 3, splitCol - 1, prompt);
-  focusInput;
+  InputActive := True;
+  InputPrompt := Prompt;
+  InputBuf := '';
+  WritePadded(1, SplitRow + 3, SplitCol - 1, Prompt);
+  FocusInput;
 end;
 
-procedure clearPrompt;
+procedure ClearPrompt;
 begin
-  inputActive := False;
-  inputPrompt := '';
-  inputBuf := '';
-  writePadded(1, splitRow + 3, splitCol - 1, '');
-  focusInput;
+  InputActive := False;
+  InputPrompt := '';
+  InputBuf := '';
+  WritePadded(1, SplitRow + 3, SplitCol - 1, '');
+  FocusInput;
 end;
 
-function handlePromptKey(ch: Char; var resultStr: String): Integer;
+function HandlePromptKey(Ch: Char; var ResultStr: String): Integer;
 begin
-  handlePromptKey := 0;
-  if (ch = #13) or (ch = #10) then
+  HandlePromptKey := 0;
+  if (Ch = #13) or (Ch = #10) then
   begin
-    resultStr := inputBuf;
-    clearPrompt;
-    handlePromptKey := 1;
+    ResultStr := InputBuf;
+    ClearPrompt;
+    HandlePromptKey := 1;
   end
-  else if ch = #27 then
+  else if Ch = #27 then
   begin
-    clearPrompt;
-    handlePromptKey := -1;
+    ClearPrompt;
+    HandlePromptKey := -1;
   end
-  else if (ch = #8) or (ch = #127) then
+  else if (Ch = #8) or (Ch = #127) then
   begin
-    if Length(inputBuf) > 0 then
+    if Length(InputBuf) > 0 then
     begin
-      inputBuf := Copy(inputBuf, 1, Length(inputBuf) - 1);
-      focusInput;
-      write(' ');
-      focusInput;
+      InputBuf := Copy(InputBuf, 1, Length(InputBuf) - 1);
+      FocusInput;
+      Write(' ');
+      FocusInput;
     end;
   end
-  else if (ch >= ' ') and (Length(inputBuf) < 16) then
+  else if (Ch >= ' ') and (Length(InputBuf) < 16) then
   begin
-    inputBuf := inputBuf + ch;
-    write(ch);
+    InputBuf := InputBuf + Ch;
+    Write(Ch);
   end;
 end;

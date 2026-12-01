@@ -22,6 +22,7 @@ The `examples` folder contains programs that show what PASTA/80 can do, from the
 | [crt](crt.pas) | Prints colored text at random places on the screen. | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [dicer](dicer.pas) | Rolls six-sided dice for you (recognizing 6 times 3D6 as D&D stats). | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [divmod](divmod.pas) | Adds an assembly function and makes it available to Pascal with the `register` calling convention. | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [empire](empire/empire.pas) | Galactic Empire strategy game. | ✓ | | | | |
 | [fact](fact.pas) | Calculates factorials, the iterative way. | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [fibo](fibo.pas) | Calculates the first 25 Fibonacci numbers. | ✓ | ✓ | ✓ | ✓ | ✓ |
 | [gfx](gfx.pas) | Shows some of the available graphics primitives. | | ✓ | ✓ | ✓ | ✓ |
