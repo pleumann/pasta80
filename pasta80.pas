@@ -76,7 +76,7 @@ end;
  *)
 function IntToHex(Value, Digits: Integer): String;
 const
-  Hex = '0123456789ABCDEF';
+  Hex: String[16] = '0123456789ABCDEF';
 var
   S: String;
 begin
@@ -84,8 +84,8 @@ begin
 
   while (Value <> 0) or (Digits > 0) do
   begin
-    S := Hex[1 + Value mod 16] + S;
-    Value := Value div 16;
+    S := Hex[1 + Value and 15] + S;
+    Value := Value shr 4;
     Digits := Digits - 1;
   end;
 
