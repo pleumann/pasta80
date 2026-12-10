@@ -1021,7 +1021,7 @@ end;
  * Closes the current input file and resumes scanning/parsing of the enclosing
  * input file (if one exists).
  *)
-procedure CloseInput();
+procedure CloseInput;
 var
   Tmp: PSource;
 begin
@@ -1037,7 +1037,7 @@ procedure EmitC(S: String); forward;
  * Returns (and consumes) the next input character. This function is called
  * routinely by the scanner.
  *)
-function GetChar(): Char;
+function GetChar: Char;
 begin
   with Source^ do
   begin
@@ -1071,7 +1071,7 @@ end;
  * is called by the scanner. It must not be called at the beginning of a line
  * or source code file, but this never happens.
  *)
-procedure UngetChar();
+procedure UngetChar;
 begin
   Source^.Column := Source^.Column - 1;
 end;
@@ -2152,7 +2152,7 @@ var
  *
  * TODO Pull a couple of longer blocks into their own procedures.
  *)
-procedure NextToken();
+procedure NextToken;
 
   function DecDigit(C: Char): Integer;
   begin
@@ -2580,7 +2580,7 @@ begin
     raise ECompileError.Create
   else
   begin
-    WriteLn();
+    WriteLn;
     Halt(1);
   end;
 end;
@@ -2674,7 +2674,7 @@ end;
 (**
  * Removes the most-recently generated line of assembly code.
  *)
-procedure RemoveCode();
+procedure RemoveCode;
 var
   Temp: PCode;
 begin
@@ -4350,7 +4350,7 @@ end;
 (**
  * Flushes and closes the assembly target file.
  *)
-procedure CloseTarget();
+procedure CloseTarget;
 begin
   Flush;
   Close(Target);
@@ -4588,7 +4588,7 @@ begin
         NextToken;
         if DataType^.Kind = scArrayType then
         begin
-          TypeCheck(DataType^.IndexType, ParseExpression(), tcExpr);
+          TypeCheck(DataType^.IndexType, ParseExpression, tcExpr);
 
           if DataType^.IndexType^.Low <> 0 then
           begin
@@ -4614,7 +4614,7 @@ begin
         end
         else if DataType^.Kind = scStringType then
         begin
-          TypeCheck(dtInteger, ParseExpression(), tcExpr);
+          TypeCheck(dtInteger, ParseExpression, tcExpr);
           DataType := dtChar;
           EmitBinOp(toAdd, dtInteger);
         end
@@ -5341,7 +5341,7 @@ begin
     if Scanner.Token = toLParen then
     begin
       NextToken;
-      T := ParseVariableRef();
+      T := ParseVariableRef;
 
       if T = dtText then
       begin
@@ -5419,7 +5419,7 @@ begin
         while Scanner.Token = toComma do
         begin
           NextToken;
-          T := ParseVariableRef();
+          T := ParseVariableRef;
           EmitI('pop hl');
           EmitReadConsole(T);
           if IOMode then EmitCall(LookupBuiltInOrFail('BDosThrow'));
@@ -5439,7 +5439,7 @@ begin
     begin
       NextToken;
 
-      T := ParseExpression();
+      T := ParseExpression;
 
       if T = dtText then
       begin
@@ -5516,7 +5516,7 @@ begin
         while Scanner.Token = toComma do
         begin
           NextToken;
-          T := ParseExpression();
+          T := ParseExpression;
           case ParseFormat of
             0: EmitWrite(T);
             1: EmitWrite1(T);
@@ -6161,7 +6161,7 @@ begin
       NextToken;
       Expect(toLParen);
       NextToken;
-      CheckScalar(ParseExpression());
+      CheckScalar(ParseExpression);
       Expect(toRParen);
       NextToken;
 
@@ -6218,7 +6218,7 @@ begin
   begin
     NextToken;
 
-    T := ParseSet();
+    T := ParseSet;
 
     Expect(toRBrack);
     NextToken;
@@ -6227,7 +6227,7 @@ begin
   begin
     Op := Scanner.Token;
     NextToken;
-    T := ParseFactor();
+    T := ParseFactor;
 
     (* Like the binary operators, compute anything integral in 16 bit. Turbo
        Pascal 3 does the same: not B for a Byte B = 1 yields -2, not 254. *)
@@ -7171,7 +7171,7 @@ begin
     NextToken;
 
     Sym := CreateSymbol(scVar, Name);
-    Sym^.DataType := ParseTypeDef();
+    Sym^.DataType := ParseTypeDef;
     Sym^.Tag := GetLabel('const');
     Sym^.Level := 0; (* Force global *)
 
@@ -7282,7 +7282,7 @@ begin
 
   Expect(toColon);
   NextToken;
-  Typ := ParseTypeDef();
+  Typ := ParseTypeDef;
 
   Offset := Offset + Len * Typ^.Value;
   Sym := Fields;
@@ -7410,7 +7410,7 @@ begin
     Expect(toOf);
     NextToken;
 
-    DataType^.DataType := ParseTypeDef();
+    DataType^.DataType := ParseTypeDef;
   end;
 
   DataType^.Value := (DataType^.IndexType^.High - DataType^.IndexType^.Low + 1) * DataType^.DataType^.Value;
@@ -7730,7 +7730,7 @@ end;
  * group), that is, a comma separated list of variable identifiers followed by a
  * type name or definition.
  *)
-procedure ParseVarList();
+procedure ParseVarList;
 var
   Old: PSymbol;
   DataType, Sym: PSymbol;
@@ -7975,7 +7975,7 @@ begin
       Expect(toColon);
       NextToken;
 
-      NewSym^.DataType := ParseTypeRef();
+      NewSym^.DataType := ParseTypeRef;
       ResVar^.DataType := NewSym^.DataType;
 
       if NewSym^.DataType^.Kind = scFileType then Error('Files types not allowed as return values.');
@@ -8330,7 +8330,7 @@ begin
     begin
       NextToken;
       repeat
-        parseVarList();
+        parseVarList;
         Expect(toSemicolon);
         NextToken;
       until Scanner.Token <> toIdent;
@@ -8339,11 +8339,11 @@ begin
     else if Scanner.Token = toLabel then
     begin
       NextToken;
-      parseLabelDef();
+      parseLabelDef;
       while Scanner.Token = toComma do
       begin
         NextToken;
-        parseLabelDef();
+        parseLabelDef;
       end;
       Expect(toSemicolon);
       NextToken;
@@ -8631,8 +8631,8 @@ begin
     ParseProgram;
     EmitFooter(BinFile);           (* TODO Move this elsewhere. *)
 
-    CloseTarget();
-    while Source <> nil do CloseInput();
+    CloseTarget;
+    while Source <> nil do CloseInput;
 
     Build := 3;
 
@@ -8665,7 +8665,7 @@ begin
   if Result = 2 then
   begin
     CloseTarget;
-    while Source <> nil do CloseInput();
+    while Source <> nil do CloseInput;
   end;
 
   if (Result <> 3) and not KeepInt then
