@@ -6,12 +6,12 @@
 
 PASTA/80 is a simple [Pascal](https://en.wikipedia.org/wiki/Pascal_(programming_language)) cross compiler targeting the [Z80](https://en.wikipedia.org/wiki/Zilog_Z80) microprocessor. It generates code for these classic and modern machines:
 
-* [CP/M](https://en.wikipedia.org/wiki/CP/M)
-* [MSX](https://en.wikipedia.org/wiki/MSX) with [MSX-DOS](https://en.wikipedia.org/wiki/MSX-DOS) 1 or 2
-* [ZX Spectrum 48K](https://en.wikipedia.org/wiki/Sinclair_ZX_Spectrum)
-* [ZX Spectrum 128K](https://en.wikipedia.org/wiki/ZX_Spectrum#ZX_Spectrum_128)
-* [ZX Spectrum Next](https://www.specnext.com)
-* [Agon Light/Console8](https://agonplatform.github.io/agon-docs)
+* [Agon](#agon-targets) Light / Console8
+* [CP/M](#cpm-targets) 2.2 / 3.0
+* [MSX](#msx-targets) with MSX-DOS 1 / 2
+* [ZX Spectrum](#zx-spectrum-targets) 48K / 128K / Next
+
+The default target is CP/M 2.2.
 
 The compiler follows the single-pass recursive-descent approach championed by [Niklaus Wirth](https://de.wikipedia.org/wiki/Niklaus_Wirth), inventor of Pascal, in his books and lectures. It doesn't have an explicit syntax tree, but instead generates code on the fly during parsing. As a result, the compiler might not always generate the most efficient code possible (it definitely cannot compete with LLVM and doesn't try to), but it's very fast.
 
@@ -92,7 +92,31 @@ You can check your whole setup by calling the compiler with `--config`. It will 
 
 To run the compiler just invoke the executable with the desired target and the name of a Pascal source file to translate. The `.pas` suffix of the source file is optional.
 
-### CP/M target
+### Agon targets
+
+To generate a MOS binary for the Agon target(s), use the `--agon` parameter.
+
+The Agon target is more or less on par with the CP/M target, supporting all the
+core features plus files (all three types of) and command line parameters. There
+are also a few graphics primitives that would allow you to run or port some of
+the graphics examples (like the 3D hat or the Mandelbrot set). It is fully
+integrated into the mini IDE and supports emulation and debugging (see below).
+
+Note that the Agon's eZ80 processor extends the Z80 address space out to 24 bit.
+The code generated for the Agon target (currently) uses a 64K block of memory in
+classic Z80 mode (usually running from physical address $40000) because neither
+PASTA/80 nor sjasmplus directly support the flat 24 bit address space yet. You
+can, however, extend this via RAM-based overlays (see below), allowing a single
+program to be up to 440K in size.
+
+PASTA/80 also supports the MOSlet format (`--moslet`, or `--mos` for short) for smaller programs that can be run
+from $B0000 without overwriting a larger main (or BASIC) program running from
+$40000. MOSlets cannot exceed 32K size and are not allowed to use overlays.
+
+Note that MOS version 3 or newer is generally recommended, as some functions
+expect it. Some graphics primitives require VDP 2.16 or newer to work.
+
+### CP/M targets
 
 The `--cpm` parameter compiles for CP/M 2.2 (`--cpm2` works as well). It's also the implicit default target, so the following two are synonymous:
 
@@ -122,7 +146,7 @@ Note that tnylpo runs at full host speed, so the `Delay` of `--cpm` programs is 
 | ![Screenshot](docs/images/hello1.png) | ![Screenshot](docs/images/hello2.png) |
 
 
-### MSX target
+### MSX targets
 
 The MSX target is technically very close to the CP/M target. Use `--msx1` (or just `--msx`) to compile for MSX-DOS version 1, which is binary-compatible to CP/M. The resulting `.com` files also run on MSX-DOS 2 and Nextor. Like on CP/M, overlays are loaded from files (see [Overlays](#overlays)).
 
@@ -185,30 +209,6 @@ pasta80 --48 --tape --start 24576 examples/hello.pas
 For `--tape` and `--dir`, the compiler then adjusts the loader accordingly: It expects the first line to start with `CLEAR nnnnn` (the start address minus one) and replaces that number. Everything else in the loader should be derived from RAMTOP (`PEEK 23730+256*PEEK 23731`), as the provided loaders do.
 
 If you use your own loader that doesn't follow this convention, you get a warning and the loader is used as it is.
-
-### Agon Light/Console8 target
-
-To generate a MOS binary for the Agon target(s), use the `--agon` parameter.
-
-The Agon target is more or less on par with the CP/M target, supporting all the
-core features plus files (all three types of) and command line parameters. There
-are also a few graphics primitives that would allow you to run or port some of
-the graphics examples (like the 3D hat or the Mandelbrot set). It is fully
-integrated into the mini IDE and supports emulation and debugging (see below).
-
-Note that the Agon's eZ80 processor extends the Z80 address space out to 24 bit.
-The code generated for the Agon target (currently) uses a 64K block of memory in
-classic Z80 mode (usually running from physical address $40000) because neither
-PASTA/80 nor sjasmplus directly support the flat 24 bit address space yet. You
-can, however, extend this via RAM-based overlays (see below), allowing a single
-program to be up to 440K in size.
-
-PASTA/80 also supports the MOSlet format (`--moslet`, or `--mos` for short) for smaller programs that can be run
-from $B0000 without overwriting a larger main (or BASIC) program running from
-$40000. MOSlets cannot exceed 32K size and are not allowed to use overlays.
-
-Note that MOS version 3 or newer is generally recommended, as some functions
-expect it. Some graphics primitives require VDP 2.16 or newer to work.
 
 ## Overlays
 
