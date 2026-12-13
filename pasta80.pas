@@ -519,6 +519,10 @@ var
  *)
 procedure Execute(Path, Args: String);
 begin
+  (* When Output is a pipe, it's buffered, so the program's output would
+     appear in the middle of ours. *)
+  Flush(Output);
+
   {$ifndef windows}
   if EndsWith(Path, '.exe') then
     Exec('/bin/sh', '-c "mono ''' + Path + ''' ' + Args + '"')
