@@ -9350,9 +9350,11 @@ end;
 
 (**
  * Runs a compiles program by invoking a suitable emulator for the current
- * target platform.
+ * target platform. Fast lets emulators that can run faster than real time
+ * do so (Fuse, openMSX), which the self test uses for suites that don't need
+ * real time.
  *)
-procedure DoRun(Debug, Shift: Boolean; Log: String);
+procedure DoRun(Debug, Shift: Boolean; Log: String; Fast: Boolean);
 const
   NullDev = {$ifdef windows} 'NUL' {$else} '/dev/null' {$endif};
   (* Silences hdfmonkey, which reports errors on stdout, for expected ones.
@@ -9467,8 +9469,9 @@ begin
       if Log <> '' then
         Args := Args
           + ' -command ''set printerlogfilename {' + PosixToNative(Log) + '}'''
-          + ' -command ''plug printerport logger'''
-      else
+          + ' -command ''plug printerport logger''';
+
+      if not Fast then
       begin
         (* Boot at full speed, then throttle once our program starts. It
            begins with "jp __init" at $0100, like COMMAND2.COM does, so the
@@ -9573,8 +9576,18 @@ begin
         Exit;
       end;
 
-      (* The self test doesn't need real time, so let Fuse run faster. *)
-      if Log <> '' then Args := Args + ' --speed=1000 --printer --textfile=''' + PosixToNative(Log) + '''';
+      if Log <> '' then Args := Args + ' --printer --textfile=''' + PosixToNative(Log) + '''';
+
+      (* Fuse saves its settings when it quits, so whatever we pass here
+         would stick and apply to the user's own sessions, too. The speed is
+         always explicit, since older versions of PASTA/80 let a self test
+         save 1000%. Fuse plays no sound at any speed other than 100%. *)
+      Args := Args + ' --no-autosave-settings';
+
+      if Fast then
+        Args := Args + ' --speed=1000'
+      else
+        Args := Args + ' --speed=100';
 
       Execute(FuseCmd, Args);
     end
@@ -9914,8 +9927,8 @@ begin
         'w': DoWorkFile;
         'e': DoEdit(False);
         'c', 'C': DoCompile(C = 'C');
-        'r', 'R': DoRun(False, C = 'R', '');
-        'd', 'D': DoRun(True, C = 'D', '');
+        'r', 'R': DoRun(False, C = 'R', '', False);
+        'd', 'D': DoRun(True, C = 'D', '', False);
         's': DoShell;
         'f': DoFiles;
         'o', 'O': begin DoOptions; Break; end;
@@ -9960,6 +9973,15 @@ const
    *)
   NeedsOverlays: array[0..7] of Boolean = (
     True, False, True, False, False, False, True, True
+  );
+
+  (**
+   * Whether a test suite has to run in real time, e.g. because its output
+   * (sound) only works at normal speed. All others run as fast as the
+   * emulator allows.
+   *)
+  RealTime: array[0..7] of Boolean = (
+    False, False, False, False, False, True, False, False
   );
 
   (**
@@ -10111,10 +10133,10 @@ begin
         for J := 1 to 34 do
         begin
           StartParams := IntToStr(J);
-          DoRun(False, False, Log);
+          DoRun(False, False, Log, not RealTime[I]);
         end
       else
-        DoRun(False, False, Log);
+        DoRun(False, False, Log, not RealTime[I]);
 
       if ExecuteFailed then
         Fail('Emulator for ' + TestSuites[I] + ' could not be started', ExitToolFailed);
