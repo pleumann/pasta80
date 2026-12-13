@@ -144,7 +144,13 @@ end;
 
 
 (**
- * Performs a BDOS call for the given function number and parameter value.
+ * Performs a BDOS call for the given function number and parameter value
+ * and stores a failure in LastError. Random read and write (33, 34) return
+ * 0 on success and an error code otherwise. The directory functions (open,
+ * close, delete, make, rename) return the position of the directory entry
+ * in its record (0..3) on success and 255 on failure. Some emulators always
+ * return 0, but a real BDOS doesn't. Function 35 (file size) has no defined
+ * return value on CP/M 2.2, so it isn't called through here.
  * TODO Check if we can merge this with the built-in BDos and BDosHL
  * functions.
  *)
@@ -155,7 +161,7 @@ begin
   if LastError <> 0 then Exit;
   A := BDos(Func, Param);
   (* WriteLn('BDos(', Func, ') returned A=' , A); *)
-  if A <> 0 then LastError := A;
+  if (A = 255) or (A <> 0) and (Func in [33, 34]) then LastError := A;
 end;
 
 
@@ -237,6 +243,19 @@ begin
   if LastError <> 0 then Exit;
   BlockAssign(G, S);
   if LastError <> 0 then Exit;
+{$ifndef SYS_CPM3}
+  (* CP/M 2.2's BDOS doesn't check whether the new name exists and creates
+     a second directory entry with it (the CCP's REN checks this itself).
+     CP/M 3 checks it. Open, not Search First, because the latter would
+     copy a directory record to the current DMA address. *)
+  G.EX := 0;
+  G.S2 := 0;
+  if BDos(15, Addr(G)) <> 255 then
+  begin
+    LastError := 255;
+    Exit;
+  end;
+{$endif}
   Move(G, F.AL, 12);
   BDosCatch(23, Addr(F));
 end;
@@ -259,7 +278,9 @@ begin
     RH := 0;
 
     BDosCatch(15, Addr(F));
-    BDosCatch(35, Addr(F));
+    (* No check here: CP/M 2.2 defines no return value for function 35, and
+       DR's BDOS always returns 255 (its directory search ran to the end). *)
+    if LastError = 0 then A := BDos(35, Addr(F));
 
     SL := RL; SH := RH;
 
@@ -346,7 +367,9 @@ begin
     BDosCatch(26, DMA);
     BDosCatch(33, Addr(F));
 
-    if LastError = 1 then
+    (* 1 is unwritten data within an extent, 4 an unwritten extent (for
+       example right after a file of exactly 16K). Both mean end of file. *)
+    if (LastError = 1) or (LastError = 4) then
     begin
       LastError := 0;
       Exit;
