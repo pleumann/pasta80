@@ -21,6 +21,26 @@
 ; compiled in non-absolute mode, so local variables are stored on the stack and
 ; don't get lost when the routine calls into another overlay.
 
+; Interrupts must be off while the stacks are swapped. On CP/M, the state
+; they were in before is restored afterwards (see __intoff in system.asm), on
+; the other targets they are always on.
+
+                macro   INTOFF
+            ifdef SYS_CPM
+                call    __intoff
+            else
+                di
+            endif
+                endm
+
+                macro   INTON
+            ifdef SYS_CPM
+                call    __inton
+            else
+                ei
+            endif
+                endm
+
 globalsp:       ds      2                       ; Saved global stack pointer
 localsp:        dw      mystack + 64            ; Pointer inside local stack
 curpage:        db      0                       ; Currently active overlay
@@ -54,7 +74,8 @@ farcall:        ld      c,a
                                                 ; switch back to it (see farcall2). The
                                                 ; bank switch itself is skipped, though.
                 jp      (hl)                    ; Fast lane, use callee's ret
-farcall1:       di
+farcall1:
+                INTOFF
 
                 ld      b,a                     ; A holds curpage, needed below -- save
                 ld      a,(localsp)             ; it in B (free here, faster than
@@ -77,12 +98,13 @@ farcall1:       di
                 ld      (curpage),a             ; from above)? Then nothing to switch.
                 call    nz,banksel              ; Change bank
 
-                ei
+                INTON
 
                 ld      de,farcall2             ; Perform the call, looks a bit ugly
                 push    de
                 jp      (hl)
-farcall2:       di
+farcall2:
+                INTOFF
 
                 ld      (globalsp),sp           ; Save the global SP
                 ld      sp,(localsp)            ; Activate our local stack
@@ -106,7 +128,7 @@ farcall2:       di
                 ld      (curpage),a
                 call    banksel                 ; Change bank
 farcall3:
-                ei
+                INTON
 
                 jp      (hl)                    ; Return to caller
 

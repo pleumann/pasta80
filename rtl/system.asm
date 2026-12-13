@@ -1431,17 +1431,79 @@ __atof:
         rr      c
         ret
 
+    ifdef SYS_CPM
+
+;
+; Disables interrupts and remembers whether they were enabled before, so
+; __inton only turns them back on if they were. On CP/M, interrupts may be
+; on (RC2014 serial input, for example) or off on purpose, with no handler at
+; $0038 (CP/M on the Spectrum +3, for example), so the RTL must not change
+; that state. On the other targets they are always on, and a plain di/ei is
+; fine. "ld a,i" copies IFF2 into P/V, but on NMOS Z80s it reads "off" if an
+; interrupt is accepted while it executes, so "off" is read twice. The state
+; is kept in a global byte, not on the stack, so calls must not nest. In
+; farcall they don't: each __inton comes before the jump to the callee or
+; back to the caller, and the stacks are swapped in between, so the stack
+; isn't an option there anyway.
+;
+; Entry:  -
+; Exit:   -
+; Uses:   - (all registers and flags preserved)
+;
+__intoff:
+        push    af
+        ld      a,i
+        jp      pe,__intoff1
+        ld      a,i
+__intoff1:
+        di
+        ld      a,0
+        jp      po,__intoff2
+        inc     a
+__intoff2:
+        ld      (__intstate),a
+        pop     af
+        ret
+
+;
+; Enables interrupts again if they were enabled before __intoff.
+;
+; Entry:  -
+; Exit:   -
+; Uses:   - (all registers and flags preserved)
+;
+__inton:
+        push    af
+        ld      a,(__intstate)
+        or      a
+        jr      z,__inton1
+        ei
+__inton1:
+        pop     af
+        ret
+
+__intstate:
+        db      0
+
+    endif
+
 ; FSTRR only fails in fixed-point format, when the integer part needs more
 ; than the 15 characters (sign included) math48 has room for. TP3 has no such
 ; limit; rather than print an error, fall back to the default exponential
-; format, which cannot fail. FSTRR restores all registers, IX included.
+; format, which cannot fail. FSTRR restores all registers, IX included. It
+; uses IY, which must always point to the system variables on the Spectrum,
+; so interrupts are off meanwhile (except on CP/M, where IY is free).
 __ftoa:
         push    ix
         ld      ix,__ftoatmp + 1
 __ftoa_again:
+    ifndef SYS_CPM
         di
+    endif
         call    FSTRR
+    ifndef SYS_CPM
         ei
+    endif
         jr      nc,__ftoaok
         exx
         ld      hl,$090d
