@@ -170,9 +170,11 @@ jobs:
   # natively in an emulated Raspberry Pi OS, whose fpc generates ARMv6 code.
   # There is no tnylpo for ARMv6, so the self test runs the binary under
   # qemu-arm on the runner instead, with x86_64 builds of the tools.
+  # Pinned to 24.04: on 26.04, qemu-user-static is only a virtual package,
+  # and arm-runner-action (v2.6.5) fails trying to install it.
   build-armv6:
     name: Linux armv6l (Pi Zero)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
