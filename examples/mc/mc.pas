@@ -24,12 +24,12 @@ program MicroCalc;
 
 {$ifndef SYS_CPM}
   {$ifndef SYS_AGON}
-    {$error This program only compiles for CP/M and Agon.}
+    {$error Agon or CP/M required.}
   {$endif}
 {$endif}
 
 {$ifdef SYS_MSX}
-  {$error This program only compiles for CP/M and Agon.}
+  {$error Agon or CP/M required.}
 {$endif}
 
 {$A+,U-} { $R-,V-,X-,C- }
