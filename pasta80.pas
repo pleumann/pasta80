@@ -2820,7 +2820,7 @@ var
  * Reports an error and raises ECompileError to unwind back to the point
  * where parsing was started.
  *)
-procedure Error(Message: String);
+procedure Error;
 var
   I: Integer;
 begin
@@ -2966,7 +2966,7 @@ end;
  *
  * TODO Is this in the right place?
  *)
-function GetLabel(Prefix: String): String;
+function GetLabel;
 begin
   GetLabel := Prefix + IntToStr(NextLabel);
   NextLabel := NextLabel + 1;
@@ -3312,7 +3312,7 @@ begin
   DoOptimize := False;
 end;
 
-procedure Emit(Tag, Instruction, Comment: String);
+procedure Emit;
 begin
   if Muted > 0 then Exit;
 
@@ -3332,12 +3332,12 @@ begin
   end;
 end;
 
-procedure EmitI(S: String);
+procedure EmitI;
 begin
   Emit('', S, '');
 end;
 
-procedure EmitC(S: String);
+procedure EmitC;
 begin
   Emit('', '', S)
   //Flush;
@@ -4175,7 +4175,7 @@ end;
 (**
  * Emits code that grows the stack by the given number of bytes.
  *)
-procedure EmitSpace(Bytes: Integer);
+procedure EmitSpace;
 begin
   if Bytes <= 10 then
   begin
@@ -4199,7 +4199,7 @@ end;
 (**
  * Emits code that shrinks the stack by the given number of bytes.
  *)
-procedure EmitClear(Bytes: Integer);
+procedure EmitClear;
 begin
   if Bytes <= 10 then
   begin
@@ -4414,7 +4414,7 @@ end;
  * Data type is also passed as a parameter because some 8 bit cases can be
  * implemented by shorter code.
  *)
-procedure EmitUnOp(Op: TToken; DataType: PSymbol);
+procedure EmitUnOp;
 begin
   case Op of
     toNot:
@@ -4446,7 +4446,7 @@ end;
 (**
  * Emits code that implements negation for the data type passed as a parameter.
  *)
-procedure EmitNeg(DataType: PSymbol);
+procedure EmitNeg;
 begin
   if (DataType = dtInteger) or (DataType = dtByte) then
   begin
@@ -6766,7 +6766,7 @@ end;
  * Parses an expression, which can be one simple expression or two simple
  * expressions connected by a relational operator.
  *)
-function ParseExpression: PSymbol;
+function ParseExpression;
 var
   Op: TToken;
   T, U: PSymbol;
@@ -7130,7 +7130,7 @@ end;
  * an assignment, a label or a piece of inline assembly, or a compound statement
  * like if/while/repeat/for or a begin..end block.
  *)
-procedure ParseStatement(ContTarget, BreakTarget: String);
+procedure ParseStatement;
 var
   Sym: PSymbol;
   Tag, Tag2, Tag3, Tag4: String;
@@ -7824,7 +7824,7 @@ end;
  * a pointer, a set, a range, or a reference to an existing type (and
  * potentially nested, of course).
  *)
-function ParseTypeDef: PSymbol;
+function ParseTypeDef;
 var
   DataType, Sym: PSymbol;
   I: Integer;
@@ -8865,7 +8865,7 @@ end;
  * Parses a statement list, which is a (possibly empty) list of statements
  * separated by semicolons.
  *)
-procedure ParseStatementList(ContTarget, BreakTarget: String);
+procedure ParseStatementList;
 begin
   ParseStatement(ContTarget, BreakTarget);
   while Scanner.Token = toSemicolon do
@@ -8879,7 +8879,7 @@ end;
  * Parses a block, which is a set of declarations followed by a statement list
  * enclose in "begin" and "end".
  *)
-procedure ParseBlock(Sym: PSymbol);
+procedure ParseBlock;
 var
   PrevBlock: PSymbol;
 begin
