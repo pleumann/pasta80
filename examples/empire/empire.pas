@@ -1,5 +1,14 @@
 program Empire;
 
+{$ifndef FPC}
+  {$ifndef SYS_CPM}
+    {$error CP/M required.}
+  {$endif}
+  {$ifdef SYS_MSX}
+    {$error CP/M required.}
+  {$endif}
+{$endif}
+
 {$ifdef FPC}
 uses Crt;
 {$endif}
