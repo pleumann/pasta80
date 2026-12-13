@@ -94,7 +94,7 @@ To run the compiler just invoke the executable with the desired target and the n
 
 ### CP/M target
 
-The `--cpm` parameter compiles for CP/M 2.2. It's also the implicit default target, so the following two are synonymous:
+The `--cpm` parameter compiles for CP/M 2.2 (`--cpm2` works as well). It's also the implicit default target, so the following two are synonymous:
 
 ```bash
 pasta80 --cpm hello.pas     # Compiles hello.pas to hello.com
@@ -124,7 +124,7 @@ Note that tnylpo runs at full host speed, so the `Delay` of `--cpm` programs is 
 
 ### MSX target
 
-The MSX target is technically very close to the CP/M target. Use `--msx1` to compile for MSX-DOS version 1, which is binary-compatible to CP/M. The resulting `.com` files also run on MSX-DOS 2 and Nextor. Like on CP/M, overlays are loaded from files (see [Overlays](#overlays)).
+The MSX target is technically very close to the CP/M target. Use `--msx1` (or just `--msx`) to compile for MSX-DOS version 1, which is binary-compatible to CP/M. The resulting `.com` files also run on MSX-DOS 2 and Nextor. Like on CP/M, overlays are loaded from files (see [Overlays](#overlays)).
 
 Use `--msx2` to compile for MSX-DOS 2 or Nextor. Without overlays, the result is the same as for `--msx1`. With overlays, the program loads all of them into RAM segments of the memory mapper when it starts, so switching between them is fast. This needs MSX-DOS 2 (or Nextor) and enough free RAM segments, otherwise the program stops with "MSX-DOS 2 required" or "Not enough memory".
 

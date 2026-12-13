@@ -10203,13 +10203,13 @@ begin
     WriteLn('  pasta80 { <option> } <input>');
     WriteLn;
     WriteLn('Options:');
-    WriteLn('  --cpm          sets target to CP/M 2.2 and later (default)');
+    WriteLn('  --cpm[2]       sets target to CP/M 2.2 and later (default)');
     WriteLn('  --cpm3         sets target to CP/M 3 (aka CP/M Plus)');
     WriteLn('  --[zx]48       sets target to ZX Spectrum 48K');
     WriteLn('  --[zx]128      sets target to ZX Spectrum 128K');
     WriteLn('  --[zx]next     sets target to ZX Spectrum Next');
     WriteLn('  --agon         sets target to Agon Light/Console8');
-    WriteLn('  --msx1         sets target to MSX with MSX-DOS 1');
+    WriteLn('  --msx[1]       sets target to MSX with MSX-DOS 1');
     WriteLn('  --msx2         sets target to MSX2 with MSX-DOS 2');
     WriteLn;
     WriteLn('  --bin          generates raw binary file (default)');
@@ -10248,7 +10248,7 @@ begin
   SrcFile := ParamStr(I);
   while Copy(SrcFile, 1, 2) = '--' do
   begin
-    if SrcFile = '--cpm' then
+    if (SrcFile = '--cpm') or (SrcFile = '--cpm2') then
       Binary := btCPM
     else if SrcFile = '--cpm3' then
       Binary := btCPM3
@@ -10260,7 +10260,7 @@ begin
       Binary := btZXN
     else if SrcFile = '--agon' then
       Binary := btAgon
-    else if SrcFile = '--msx1' then
+    else if (SrcFile = '--msx1') or (SrcFile = '--msx') then
       Binary := btMSX1
     else if SrcFile = '--msx2' then
       Binary := btMSX2
