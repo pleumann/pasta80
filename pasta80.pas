@@ -9455,7 +9455,7 @@ begin
       (* A write to port $2E quits, like the port $1F breakpoint for Fuse.
          Tcl braces instead of quotes, since Execute wraps it all in "". *)
       Args := '-diska ''' + PosixToNative(MsxDisk) + ''' ' + MsxArgs
-        + ' -command ''debug watchpoint create -type write_io -address 0x2e -command exit'''
+        + ' -command ''debug set_watchpoint write_io 0x2e {} exit'''
         + ' -command ''set fullspeedwhenloading on'''
         + ' -command ''set throttle off''';
 
@@ -9463,8 +9463,8 @@ begin
          L), and the default command of a watchpoint is "debug break". *)
       if Debug then
         Args := Args
-          + ' -command ''debug watchpoint create -type write_io -address 0x2f'''
-          + ' -command ''debug watchpoint create -type write_io -address 0x2d -condition {[reg L] != 0}''';
+          + ' -command ''debug set_watchpoint write_io 0x2f'''
+          + ' -command ''debug set_watchpoint write_io 0x2d {[reg L] != 0}''';
 
       if Log <> '' then
         Args := Args
@@ -9486,9 +9486,9 @@ begin
         Close(F);
         {$i+}
         if IOResult = 0 then
-          Args := Args + ' -command ''debug breakpoint create -address 0x0100 -once true'
-            + ' -condition {[peek16 0x0101] == 0x' + IntToHex(Head[1] + 256 * Head[2], 4) + '}'
-            + ' -command {set throttle on; set fullspeedwhenloading off}''';
+          Args := Args + ' -command ''debug set_bp -once 0x0100'
+            + ' {[peek16 0x0101] == 0x' + IntToHex(Head[1] + 256 * Head[2], 4) + '}'
+            + ' {set throttle on; set fullspeedwhenloading off}''';
       end;
 
       Execute(OpenMsxCmd, Args);
