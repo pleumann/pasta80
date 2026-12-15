@@ -531,7 +531,7 @@ This requires the emulators to support capturing printer output, which is not ye
 
 * **Fab Agon Emulator** needs the `--printer-file` option, which is available since version 1.2.6.
 * **CSpect** needs the printer plugin, which ships with version 3.4.0.0 (currently a beta for Patreon supporters). For older versions, copy `misc/Printer.dll` into CSpect's folder (next to CSpect.exe).
-* **openMSX** has a printer logger built in. For the MSX2 overlays, the emulated machine needs enough free RAM segments, which a memory mapper extension like `-ext ram512k` (in `msxargs`) provides.
+* **openMSX** has a printer logger built in. For the MSX2 overlays, the emulated machine needs enough free RAM segments, which a memory mapper extension like `-ext ram512k` (in `msxargs`) provides. Tested with version 20.0 and newer.
 * For **Fuse**, version 1.10.1 or newer is recommended to have all features working flawlessly on all platforms. Older releases have some issues on macOS and Windows. For Linux, version 1.9.x is fine.
 
 Assuming everything works correctly you should see a report like the following in the end:
@@ -584,7 +584,7 @@ The following external tools are supported for running compiled programs on the 
   * If you're on macOS or Linux, you also need `mono` because CSpect is a .NET application.
   * Even if you have all tools in your path, you probably need to configure at least the image location (`image`) in `.pasta80.cfg`.
   * PASTA/80 will write files to a folder `pasta80.tmp` and create a custom `autoexec.bas` to manage the automatic start (backing up and restoring your original file, if needed).
-* [openMSX](https://openmsx.org) for MSX programs.
+* [openMSX](https://openmsx.org) (version 20 or newer) for MSX programs.
   * You need a machine with MSX-DOS 2 or [Nextor](https://github.com/Konamiman/Nextor), since PASTA/80 uses a subdirectory, and openMSX needs the system ROMs of that machine. The Philips NMS 8245 with a Nextor cartridge works well, plus a memory mapper extension for MSX2 programs with overlays.
   * Configure the directory that openMSX uses as disk A: (`msxdisk`) and the machine, cartridge and extensions (`msxargs`) in `.pasta80.cfg`. Keep the directory small, since openMSX turns it into a 720K disk.
   * PASTA/80 will write files to a folder `PASTA80.TMP` and create a custom `AUTOEXEC.BAT` to manage the automatic start (backing up and restoring your original file, if needed).
