@@ -6552,8 +6552,8 @@ begin
            stack (same convention as for string value parameters).  Reserve the
            full 256 bytes so that the result slot has the right size. *)
         if T^.Kind = scStringType then EmitSpace(256)
-        else if T.Value = 1 then EmitLiteral(0)
-        else EmitSpace(T.Value); (* Result *)
+        else if T^.Value = 1 then EmitLiteral(0)
+        else EmitSpace(T^.Value); (* Result *)
       end;
       NextToken;
       ParseArguments(Sym);
@@ -7850,7 +7850,7 @@ begin
         Sym := LookupGlobalOrFail(Scanner.StrValue);
         if Sym^.Kind <> scConst then Error('Not a constant: ' + Scanner.StrValue);
         TypeCheck(dtInteger, Sym^.DataType, tcAssign);
-        DataType^.Value := Sym.Value + 1;
+        DataType^.Value := Sym^.Value + 1;
       end
       else
       begin
@@ -8097,7 +8097,7 @@ begin
     while DataType^.Kind = scAliasType do
       DataType := DataType^.DataType;
 
-    if not (DataType.Kind in [scType, scArrayType, scRecordType, scEnumType, scStringType, scSetType, scSubrangeType, scPointerType, scFileType]) then Error('Type expected');
+    if not (DataType^.Kind in [scType, scArrayType, scRecordType, scEnumType, scStringType, scSetType, scSubrangeType, scPointerType, scFileType]) then Error('Type expected');
   end;
 
   NextToken;
@@ -8447,7 +8447,7 @@ begin
     begin
       if SmartLink and (NewSym^.Level = 0) then
         EmitI('if __USE' + NewSym^.Tag);
-      Emit(NewSym.Tag, '', '');
+      Emit(NewSym^.Tag, '', '');
       NextToken;
       ParseInline;
       EmitI('ret');
