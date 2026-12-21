@@ -6080,7 +6080,8 @@ begin
     Expect(toLParen);
     NextToken;
 
-    if ParseExpression^.Kind <> scStringType then Error('String expected');
+    T := ParseExpression;
+    if T^.Kind <> scStringType then Error('String expected');
 
     Expect(toComma);
     NextToken;
@@ -6198,7 +6199,8 @@ begin
     if T^.Kind <> scFileType then Error('File type expected');
     Expect(toComma);
     NextToken;
-    if ParseExpression^.Kind <> scStringType then Error('String expected');
+    U := ParseExpression;
+    if U^.Kind <> scStringType then Error('String expected');
     Expect(toRParen);
     NextToken;
 
@@ -6225,7 +6227,8 @@ begin
     begin
       Expect(toComma);
       NextToken;
-      if ParseExpression^.Kind <> scStringType then Error('String expected');
+      U := ParseExpression;
+      if U^.Kind <> scStringType then Error('String expected');
     end;
 
     Expect(toRParen);
@@ -7530,7 +7533,8 @@ begin
     Expect(toLBrack);
     NextToken;
 
-    CheckElement(DataType^.DataType, ParseSetConstant^.DataType);
+    T := ParseSetConstant;
+    CheckElement(DataType^.DataType, T^.DataType);
 
     Expect(toRBrack);
     NextToken;
@@ -8336,9 +8340,8 @@ begin
   begin
     if Token = toFunction then
     begin
-      CreateSymbol(scVar, Scanner.StrValue)^.Tag := 'RESULT';
-      //SetDataType(SymbolTable, dtInteger, 0);
-      ResVar := SymbolTable;
+      ResVar := CreateSymbol(scVar, Scanner.StrValue);
+      ResVar^.Tag := 'RESULT';
     end;
     NextToken;
 
@@ -8934,7 +8937,7 @@ end;
  *)
 procedure ParseProgram;
 var
-  Sym: PSymbol;
+  Sym, Sym2: PSymbol;
 begin
   OpenScope(False);
   RegisterAllBuiltIns;
@@ -8970,11 +8973,17 @@ begin
 
   Sym := Lookup('FileRec', LastBuiltIn, nil);
   if Sym <> nil then
-    LookupBuiltInOrFail('File')^.Value := Sym^.Value;
+  begin
+    Sym2 := LookupBuiltInOrFail('File');
+    Sym2^.Value := Sym^.Value;
+  end;
 
   Sym := Lookup('TextRec', LastBuiltIn, nil);
   if Sym <> nil then
-    LookupBuiltInOrFail('Text')^.Value := Sym^.Value;
+  begin
+    Sym2 := LookupBuiltInOrFail('Text');
+    Sym2^.Value := Sym^.Value;
+  end;
 
   OpenScope(False);
   if Scanner.Token = toProgram then
