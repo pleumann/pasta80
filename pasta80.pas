@@ -185,7 +185,7 @@ begin
 
   if Number = 0 then
   begin
-    Result := '$0000,$0000,$0000';
+    EncodeReal := '$0000,$0000,$0000';
     Exit;
   end;
 
@@ -199,7 +199,7 @@ begin
 
   if Exponent < -127 then
   begin
-    Result := '$0000,$0000,$0000';
+    EncodeReal := '$0000,$0000,$0000';
     Exit;
   end;
 
@@ -434,12 +434,16 @@ function ResolveLink(const APath: string): string;
 var
   Buf: array[0..255] of char;
   Len: Integer;
+  S: String;
 begin
   Len := fpReadLink(PChar(APath), Buf, SizeOf(Buf));
   if Len = -1 then
-    Result := APath
+    ResolveLink := APath
   else
-    SetString(Result, Buf, Len);
+  begin
+    SetString(S, Buf, Len);
+    ResolveLink := S;
+  end;
 end;
 {$endif}
 
@@ -447,19 +451,22 @@ end;
  * Returns the compiler's home directory (where it is installed).
  *)
 function GetHomeDir: String;
+var
+  S: String;
 begin
   {$ifdef darwin}
-  Result := ParentDir(ParamStr(0));
-  if Result = '' then
+  S := ParentDir(ParamStr(0));
+  if S = '' then
   begin
-    RunCommand('which', [ParamStr(0)], Result);
-    Result := ParentDir(ResolveLink(TrimStr(Result)));
+    RunCommand('which', [ParamStr(0)], S);
+    S := ParentDir(ResolveLink(TrimStr(S)));
   end
-  else Result := FAbsolute(Result);
+  else S := FAbsolute(S);
   {$else}
-  Result := ParentDir(FAbsolute(NativeToPosix(ParamStr(0))));
-  if Result = '' then Result := FAbsolute('.');
+  S := ParentDir(FAbsolute(NativeToPosix(ParamStr(0))));
+  if S = '' then S := FAbsolute('.');
   {$endif}
+  GetHomeDir := S;
 end;
 
 (**
@@ -468,9 +475,9 @@ end;
 function GetUserDir: String;
 begin
   {$ifdef windows}
-  Result := NativeToPosix(GetEnv('USERPROFILE'));
+  GetUserDir := NativeToPosix(GetEnv('USERPROFILE'));
   {$else}
-  Result := NativeToPosix(GetEnv('HOME'));
+  GetUserDir := NativeToPosix(GetEnv('HOME'));
   {$endif}
 end;
 
@@ -1418,9 +1425,9 @@ end;
 function GetOrigin: Integer;
 begin
   if AddrOrigin >= 0 then
-    Result := AddrOrigin
+    GetOrigin := AddrOrigin
   else
-    Result := DefaultOrigins[Binary];
+    GetOrigin := DefaultOrigins[Binary];
 end;
 
 (**
@@ -1430,11 +1437,14 @@ end;
  * compile, so the IDE must not take them into account.
  *)
 function GetMaxLimit(WithOverlays: Boolean): Integer;
+var
+  Res: Integer;
 begin
-  Result := $FFFF;
-  if (Format = tfMOSlet) and (Result > $7FFF) then Result := $7FFF;
-  if WithOverlays and (CurrentOverlay <> 0) and (Result > OverlayLimits[Binary]) then
-    Result := OverlayLimits[Binary];
+  Res := $FFFF;
+  if (Format = tfMOSlet) and (Res > $7FFF) then Res := $7FFF;
+  if WithOverlays and (CurrentOverlay <> 0) and (Res > OverlayLimits[Binary]) then
+    Res := OverlayLimits[Binary];
+  GetMaxLimit := Res;
 end;
 
 (**
@@ -1442,13 +1452,16 @@ end;
  * default address for the current target or a custom address set by the user.
  *)
 function GetLimit: Integer;
+var
+  Res: Integer;
 begin
   if AddrLimit >= 0 then
-    Result := AddrLimit
+    GetLimit := AddrLimit
   else
   begin
-    Result := DefaultLimits[Binary];
-    if Result > GetMaxLimit(True) then Result := GetMaxLimit(True);
+    Res := DefaultLimits[Binary];
+    if Res > GetMaxLimit(True) then Res := GetMaxLimit(True);
+    GetLimit := Res;
   end;
 end;
 
@@ -1463,8 +1476,9 @@ function CheckRange(Start, Limit: Integer; WithOverlays: Boolean): String;
 var
   R: TAddrRange;
   Max: Integer;
+  S: String;
 begin
-  Result := '';
+  S := '';
 
   Max := GetMaxLimit(WithOverlays);
 
@@ -1479,20 +1493,22 @@ begin
   if (Start < R.Min) or (Start > R.Max) then
   begin
     if R.Min = R.Max then
-      Result := 'Start address is fixed at $' + IntToHex(R.Min, 4) + ' for this target.'
+      S := 'Start address is fixed at $' + IntToHex(R.Min, 4) + ' for this target.'
     else
-      Result := 'Start address must be between $' + IntToHex(R.Min, 4)
+      S := 'Start address must be between $' + IntToHex(R.Min, 4)
         + ' and $' + IntToHex(R.Max, 4) + '.';
   end
   else if (Limit < MinLimit) or (Limit > Max) then
   begin
-    Result := 'End address must be between $' + IntToHex(MinLimit, 4)
+    S := 'End address must be between $' + IntToHex(MinLimit, 4)
       + ' and $' + IntToHex(Max, 4);
-    if Max < GetMaxLimit(False) then Result := Result + ' with overlays';
-    Result := Result + '.';
+    if Max < GetMaxLimit(False) then S := S + ' with overlays';
+    S := S + '.';
   end
   else if Start >= Limit then
-    Result := 'Start address must be below end address.';
+    S := 'Start address must be below end address.';
+
+  CheckRange := S;
 end;
 
 (**
@@ -1876,25 +1892,29 @@ begin
 end;
 
 function TypeName(Symbol: PSymbol): String;
+var
+  S: String;
 begin
-  Result := Symbol^.Name;
+  S := Symbol^.Name;
 
-  if Result = '' then
+  if S = '' then
   begin
     case Symbol^.Kind of
-      scAliasType:    Result := ' alias';
-      scArrayType:    Result := ' array';
-      scEnumType:     Result := ' enum';
-      scFileType:     Result := ' file';
-      scPointerType:  Result := ' pointer';
-      scRecordType:   Result := ' record';
-      scSetType:      Result := ' set';
-      scStringType:   Result := ' string';
-      scSubrangeType: Result := ' subrange';
+      scAliasType:    S := ' alias';
+      scArrayType:    S := ' array';
+      scEnumType:     S := ' enum';
+      scFileType:     S := ' file';
+      scPointerType:  S := ' pointer';
+      scRecordType:   S := ' record';
+      scSetType:      S := ' set';
+      scStringType:   S := ' string';
+      scSubrangeType: S := ' subrange';
     end;
 
-    Result := 'anonymous' + Result + ' type';
-  end
+    S := 'anonymous' + S + ' type';
+  end;
+
+  TypeName := S;
 end;
 
 (**
@@ -9093,10 +9113,11 @@ function Build: Integer;
 var
   StartTime: Int64;
   Duration: Real;
+  Res: Integer;
 begin
   StartTime := GetMSCount;
 
-  Build := 1;
+  Res := 1;
 
   ResetCompiler;
 
@@ -9124,7 +9145,7 @@ begin
 
     CheckAddresses;
 
-    Build := 2;
+    Res := 2;
 
     WriteLn('Compiling...');
     WriteLn('  ', PosixToNative(FRelative(SrcFile)),
@@ -9140,7 +9161,7 @@ begin
     CloseTarget;
     while Source <> nil do CloseInput;
 
-    Build := 3;
+    Res := 3;
 
     WriteLn('Assembling...');
     WriteLn('  ', PosixToNative(FRelative(AsmFile)),
@@ -9163,18 +9184,18 @@ begin
     if Release then Write('Release') else Write('Debug');
     WriteLn(' build finished (', Duration:0:3, 's).');
 
-    Build := 0;
+    Res := 0;
   except
     on E: ECompileError do ;
   end;
 
-  if Result = 2 then
+  if Res = 2 then
   begin
     CloseTarget;
     while Source <> nil do CloseInput;
   end;
 
-  if (Result <> 3) and not KeepInt then
+  if (Res <> 3) and not KeepInt then
   begin
     DeleteFile(AsmFile);
     DeleteFile(ChangeExt(AsmFile, '.lst'));
@@ -9182,6 +9203,7 @@ begin
   end;
 
   HasStoredState := False;
+  Build := Res;
 end;
 
 (* --- Interactive Menu --- *)
